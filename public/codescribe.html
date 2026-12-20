@@ -1,0 +1,2086 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>CodeScribe – Independent AI Code Editor</title>
+  <meta
+    name="description"
+    content="CodeScribe is an independent VS Code-style dark code editor in the browser built on Monaco with multi-file Explorer, live diagnostics, and inline AI code streaming. Not an official Microsoft product."
+  />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --ed: #1e1e1e;
+      --bg: #181818;
+      --sel: #37373d;
+      --hov: #2a2d2e;
+      --fg: #cccccc;
+      --dim: #858585;
+      --bd: #2b2b2b;
+      --ac: #007acc;
+      box-sizing: border-box;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100vw;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--fg);
+      font: 12px/1 "Segoe UI", system-ui, -apple-system, sans-serif;
+      user-select: none;
+    }
+
+    #app {
+      display: grid;
+      grid-template-rows: 30px 1fr 22px;
+      height: 100dvh;
+      width: 100vw;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    svg {
+      width: 16px;
+      height: 16px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.1;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex: none;
+    }
+
+    .bar {
+      display: flex;
+      align-items: center;
+      background: var(--bg);
+      border-bottom: 1px solid var(--bd);
+      position: relative;
+    }
+
+    #title .logo {
+      width: 30px;
+      display: grid;
+      place-items: center;
+      color: #2f9bff;
+    }
+
+    #title .menus {
+      display: flex;
+      margin-left: 2px;
+    }
+
+    #title .menus span {
+      padding: 0 7px;
+      line-height: 30px;
+      cursor: default;
+      color: #cccccc;
+    }
+
+    #title .menus span:hover {
+      background: var(--hov);
+    }
+
+    #title .nav {
+      display: flex;
+      gap: 6px;
+      margin-left: 16px;
+      color: var(--dim);
+    }
+
+    #search {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 34%;
+      min-width: 220px;
+      height: 22px;
+      border: 1px solid #333333;
+      background: #1f1f1f;
+      border-radius: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      color: #9d9d9d;
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 0 8px;
+    }
+
+    #search svg {
+      width: 13px;
+      height: 13px;
+    }
+
+    #title .right {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      height: 100%;
+      color: #cccccc;
+    }
+
+    #title .right i {
+      width: 28px;
+      height: 30px;
+      display: grid;
+      place-items: center;
+      cursor: default;
+      font-style: normal;
+    }
+
+    #title .right i:hover {
+      background: var(--hov);
+    }
+
+    #title .right i svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    #title .right .lay {
+      display: flex;
+      margin-right: 10px;
+    }
+
+    #title .right .lay i {
+      width: 24px;
+    }
+
+    #main {
+      display: grid;
+      grid-template-columns: 48px auto 1fr;
+      min-height: 0;
+    }
+
+    #act {
+      background: var(--bg);
+      border-right: 1px solid var(--bd);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 2px;
+    }
+
+    #act i {
+      width: 48px;
+      height: 46px;
+      display: grid;
+      place-items: center;
+      color: var(--dim);
+      position: relative;
+      cursor: pointer;
+    }
+
+    #act i:hover {
+      color: #cccccc;
+    }
+
+    #act i svg {
+      width: 23px;
+      height: 23px;
+      stroke-width: 1.05;
+    }
+
+    #act i.on {
+      color: #ffffff;
+    }
+
+    #act i.on::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      border-left: 2px solid var(--ac);
+    }
+
+    #act .badge {
+      position: absolute;
+      right: 9px;
+      bottom: 9px;
+      min-width: 14px;
+      height: 14px;
+      border-radius: 7px;
+      background: var(--ac);
+      color: #ffffff;
+      font-size: 9px;
+      font-weight: 600;
+      display: grid;
+      place-items: center;
+      padding: 0 3px;
+      line-height: 1;
+    }
+
+    #act .sp {
+      flex: 1;
+    }
+
+    #side {
+      width: clamp(220px, 18vw, 340px);
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      border-right: 1px solid var(--bd);
+    }
+
+    #side.hide {
+      display: none;
+    }
+
+    .sh {
+      height: 35px;
+      display: flex;
+      align-items: center;
+      padding: 0 10px 0 20px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      justify-content: space-between;
+      color: #bbbbbb;
+      flex: none;
+    }
+
+    .sh-acts {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .icon-btn {
+      width: 20px;
+      height: 20px;
+      display: grid;
+      place-items: center;
+      border-radius: 3px;
+      cursor: pointer;
+      color: #cccccc;
+    }
+
+    .icon-btn:hover {
+      background: var(--hov);
+    }
+
+    .icon-btn svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    .sec {
+      height: 22px;
+      display: flex;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 0 6px 0 4px;
+      gap: 2px;
+      cursor: pointer;
+      color: #cccccc;
+      flex: none;
+    }
+
+    .sec:hover {
+      background: var(--hov);
+    }
+
+    .sec svg {
+      width: 16px;
+      height: 16px;
+      stroke-width: 1.4;
+    }
+
+    .sec .sec-r {
+      margin-left: auto;
+      display: none;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .sec:hover .sec-r {
+      display: flex;
+    }
+
+    .row {
+      height: 22px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+      color: #cccccc;
+      padding-right: 6px;
+      flex: none;
+    }
+
+    .row:hover {
+      background: var(--hov);
+    }
+
+    .row.sel {
+      background: var(--sel);
+      color: #ffffff;
+    }
+
+    .row .name {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .row .acts {
+      display: none;
+      align-items: center;
+      gap: 2px;
+      margin-left: auto;
+    }
+
+    .row:hover .acts {
+      display: flex;
+    }
+
+    .row .acts i {
+      width: 18px;
+      height: 18px;
+      display: grid;
+      place-items: center;
+      border-radius: 3px;
+      color: #9d9d9d;
+      font-style: normal;
+    }
+
+    .row .acts i:hover {
+      background: #3e3e42;
+      color: #ffffff;
+    }
+
+    .row .acts svg {
+      width: 12px;
+      height: 12px;
+    }
+
+    .ci {
+      font: 700 10px Consolas, monospace;
+      color: #519aba;
+      width: 16px;
+      text-align: center;
+      flex: none;
+    }
+
+    .row svg.d {
+      width: 14px;
+      height: 14px;
+      color: #519aba;
+    }
+
+    .bt {
+      border-top: 1px solid var(--bd);
+    }
+
+    #exp-scroll {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      min-height: 0;
+    }
+
+    .inline-input-row {
+      height: 22px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding-left: 30px;
+      padding-right: 8px;
+    }
+
+    .inline-input-row input {
+      flex: 1;
+      min-width: 0;
+      height: 20px;
+      background: #252526;
+      color: #ffffff;
+      border: 1px solid var(--ac);
+      outline: none;
+      font: 13px "Segoe UI", system-ui, sans-serif;
+      padding: 0 5px;
+    }
+
+    .outline-list {
+      max-height: 140px;
+      overflow-y: auto;
+      padding-bottom: 4px;
+    }
+
+    .outline-list.hide,
+    .section-body.hide {
+      display: none;
+    }
+
+    /* Search Sidebar */
+    #search-view {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+
+    #search-view.on {
+      display: flex;
+    }
+
+    #explorer-view {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+
+    #explorer-view.hide {
+      display: none;
+    }
+
+    #search-box-wrap {
+      padding: 4px 12px 8px;
+    }
+
+    #ws-search-input {
+      width: 100%;
+      height: 24px;
+      background: #252526;
+      border: 1px solid #3c3c3c;
+      color: #cccccc;
+      padding: 0 8px;
+      font: 12px "Segoe UI", system-ui, sans-serif;
+      outline: none;
+    }
+
+    #ws-search-input:focus {
+      border-color: var(--ac);
+    }
+
+    #search-results {
+      flex: 1;
+      overflow-y: auto;
+      font-size: 12px;
+    }
+
+    .sr-file {
+      padding: 4px 12px;
+      font-weight: 600;
+      color: #cccccc;
+      background: #202020;
+    }
+
+    .sr-line {
+      padding: 3px 12px 3px 24px;
+      color: #9d9d9d;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+    }
+
+    .sr-line:hover {
+      background: var(--hov);
+      color: #ffffff;
+    }
+
+    #ws {
+      display: grid;
+      grid-template-rows: 35px 22px 1fr auto;
+      min-width: 0;
+      min-height: 0;
+      background: var(--ed);
+    }
+
+    #tabs {
+      background: var(--bg);
+      display: flex;
+      border-bottom: 1px solid var(--bd);
+      align-items: stretch;
+      overflow-x: auto;
+      overflow-y: hidden;
+    }
+
+    #tabs::-webkit-scrollbar {
+      height: 3px;
+    }
+
+    #tabs .tab {
+      background: var(--bg);
+      border-right: 1px solid var(--bd);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 0 8px 0 12px;
+      font-size: 13px;
+      color: #969696;
+      cursor: pointer;
+      flex: none;
+    }
+
+    #tabs .tab.active {
+      background: var(--ed);
+      color: #ffffff;
+      font-style: italic;
+      border-top: 1px solid var(--ac);
+      margin-top: -1px;
+    }
+
+    #tabs .tab .ci {
+      font-style: normal;
+    }
+
+    #tabs .tab .tab-close {
+      width: 16px;
+      height: 16px;
+      display: grid;
+      place-items: center;
+      border-radius: 3px;
+      opacity: 0.7;
+    }
+
+    #tabs .tab .tab-close:hover {
+      background: #3e3e42;
+      opacity: 1;
+    }
+
+    #tabs .tab .tab-close svg {
+      width: 12px;
+      height: 12px;
+    }
+
+    #tabs .r {
+      margin-left: auto;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      padding: 0 10px;
+      color: #cccccc;
+      flex: none;
+    }
+
+    #crumb {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding-left: 16px;
+      font-size: 13px;
+      color: #a9a9a9;
+      background: var(--ed);
+    }
+
+    #crumb svg {
+      width: 12px;
+      height: 12px;
+    }
+
+    #edwrap {
+      position: relative;
+      min-height: 0;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    #editor,
+    #editor *,
+    input,
+    textarea {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    #editor {
+      position: absolute;
+      inset: 0;
+    }
+
+    #empty-editor {
+      position: absolute;
+      inset: 0;
+      display: none;
+      place-items: center;
+      color: #6e6e6e;
+      font-size: 13px;
+      background: var(--ed);
+    }
+
+    #empty-editor.on {
+      display: grid;
+    }
+
+    #term {
+      background: var(--bg);
+      border-top: 1px solid var(--bd);
+      display: flex;
+      flex-direction: column;
+      min-height: 80px;
+      height: calc((100dvh - 52px) * 0.3);
+    }
+
+    #term.hide {
+      display: none;
+    }
+
+    #term .th {
+      height: 35px;
+      display: flex;
+      align-items: center;
+      padding: 0 10px 0 20px;
+      gap: 24px;
+      font-size: 11px;
+      text-transform: uppercase;
+      color: #9d9d9d;
+      flex: none;
+    }
+
+    #term .th b {
+      font-weight: 400;
+      height: 35px;
+      line-height: 36px;
+      cursor: pointer;
+    }
+
+    #term .th b:hover {
+      color: #cccccc;
+    }
+
+    #term .th b.on {
+      color: #e7e7e7;
+      border-bottom: 1px solid var(--ac);
+      height: 28px;
+      line-height: 28px;
+      margin-top: 2px;
+    }
+
+    #term .th .tools {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-transform: none;
+      color: #cccccc;
+      font-size: 11px;
+    }
+
+    #term .th .tools svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    #btn-term-close,
+    #btn-term-clear {
+      cursor: pointer;
+    }
+
+    #panel-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #tb {
+      flex: 1;
+      padding: 8px 20px;
+      font: 14px/19px Consolas, "Courier New", monospace;
+      color: #cccccc;
+      user-select: text;
+      overflow: auto;
+      white-space: pre-wrap;
+      cursor: text;
+    }
+
+    .term-input-line {
+      display: flex;
+      align-items: center;
+      gap: 0;
+    }
+
+    #term-cmd {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #cccccc;
+      font: 14px/19px Consolas, "Courier New", monospace;
+      caret-color: #cccccc;
+    }
+
+    #problems-pane,
+    #placeholder-pane {
+      display: none;
+      flex: 1;
+      padding: 8px 20px;
+      overflow: auto;
+      font-size: 13px;
+      color: #cccccc;
+    }
+
+    #problems-pane.on,
+    #placeholder-pane.on {
+      display: block;
+    }
+
+    #tb.hide {
+      display: none;
+    }
+
+    .prob-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 3px 6px;
+      cursor: pointer;
+      border-radius: 2px;
+    }
+
+    .prob-item:hover {
+      background: var(--hov);
+    }
+
+    .prob-err {
+      color: #f14c4c;
+    }
+
+    .prob-warn {
+      color: #cca700;
+    }
+
+    #st {
+      background: var(--bg);
+      border-top: 1px solid var(--bd);
+      display: flex;
+      align-items: center;
+      font-size: 12px;
+      color: #cccccc;
+      padding: 0 8px 0 0;
+    }
+
+    #st span {
+      padding: 0 8px;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    #st .rm {
+      background: #2b2b2b;
+      width: 30px;
+      height: 100%;
+      display: grid;
+      place-items: center;
+      padding: 0;
+    }
+
+    #st .g {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+    }
+
+    #st svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    #st #ai {
+      display: none;
+      color: #4fc1ff;
+    }
+
+    #st #ai.on {
+      display: inline-flex;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="title" class="bar">
+      <div class="logo" title="CodeScribe – Independent AI Code Editor (Not a Microsoft product)">
+        <svg viewBox="0 0 16 16" style="stroke-width: 1.6">
+          <path d="M11.5 2L5.5 8l6 6V2zM5.5 8L2.5 5.5M5.5 8l-3 2.5" />
+        </svg>
+      </div>
+      <div class="menus">
+        <span id="menu-new-file" title="New File (Click + in Explorer)">File</span>
+        <span>Edit</span>
+        <span>Selection</span>
+        <span>View</span>
+        <span>Go</span>
+        <span>Run</span>
+        <span>Terminal</span>
+        <span>Help</span>
+      </div>
+      <div class="nav">
+        <svg viewBox="0 0 16 16"><path d="M13 8H3M7 4L3 8l4 4" /></svg>
+        <svg viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4" /></svg>
+      </div>
+      <div id="search">
+        <svg viewBox="0 0 16 16">
+          <circle cx="6.5" cy="6.5" r="4.5" />
+          <path d="M10 10l4 4" />
+        </svg>
+        Untitled (Workspace) [Administrator]
+      </div>
+      <div class="right">
+        <div class="lay">
+          <i title="Customize Layout">
+            <svg viewBox="0 0 16 16">
+              <rect x="2" y="2" width="12" height="12" rx="1" />
+              <path d="M8 2v12M2 8h6" />
+            </svg>
+          </i>
+          <i id="btn-side" title="Toggle Primary Side Bar (Ctrl+B)">
+            <svg viewBox="0 0 16 16">
+              <rect x="2" y="2" width="12" height="12" rx="1" />
+              <path d="M6 2v12" />
+            </svg>
+          </i>
+          <i id="btn-term" title="Toggle Panel (Ctrl+`)">
+            <svg viewBox="0 0 16 16">
+              <rect x="2" y="2" width="12" height="12" rx="1" />
+              <path d="M2 10h12" />
+            </svg>
+          </i>
+          <i title="Toggle Secondary Side Bar">
+            <svg viewBox="0 0 16 16">
+              <rect x="2" y="2" width="12" height="12" rx="1" />
+              <path d="M10 2v12" />
+            </svg>
+          </i>
+        </div>
+        <i title="Minimize"><svg viewBox="0 0 16 16"><path d="M3 8h10" /></svg></i>
+        <i id="fs" title="Toggle Fullscreen" style="cursor: pointer">
+          <svg viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10" /></svg>
+        </i>
+        <i title="Close"><svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13" /></svg></i>
+      </div>
+    </div>
+
+    <div id="main">
+      <div id="act">
+        <i id="act-explorer" class="on" title="Explorer (Ctrl+B)">
+          <svg viewBox="0 0 16 16">
+            <path d="M4 1.5h5.5L13 5v8.5H4z M9.5 1.5V5H13 M2 4.5v10h8" />
+          </svg>
+        </i>
+        <i id="act-search" title="Search across workspace">
+          <svg viewBox="0 0 16 16">
+            <circle cx="6.5" cy="6.5" r="4.5" />
+            <path d="M10 10l4.5 4.5" />
+          </svg>
+        </i>
+        <i title="Source Control">
+          <svg viewBox="0 0 16 16">
+            <circle cx="4.5" cy="3.5" r="1.7" />
+            <circle cx="4.5" cy="12.5" r="1.7" />
+            <circle cx="11.5" cy="6" r="1.7" />
+            <path d="M4.5 5.2v5.6M11.5 7.7c0 2.5-7 1.3-7 3.1" />
+          </svg>
+        </i>
+        <i title="Run and Debug">
+          <svg viewBox="0 0 16 16">
+            <path d="M5 2l7 5-7 5z" />
+            <circle cx="3" cy="13" r="1.5" />
+          </svg>
+        </i>
+        <i title="Extensions">
+          <svg viewBox="0 0 16 16">
+            <rect x="2" y="6" width="5" height="5" />
+            <rect x="2" y="11" width="5" height="3" />
+            <rect x="7" y="11" width="5" height="3" />
+            <rect x="9.5" y="2" width="4.5" height="4.5" />
+          </svg>
+        </i>
+        <i title="Testing">
+          <svg viewBox="0 0 16 16">
+            <circle cx="8" cy="8" r="6" />
+            <path d="M8 2.5l3 5-3 6M8 2.5l-3 5 3 6M3 5.5l5 2.5 5-2.5" />
+          </svg>
+        </i>
+        <i title="Python">
+          <svg viewBox="0 0 16 16">
+            <path
+              d="M7.5 2C4 2 4.5 4 4.5 5v1.5h3.5V7H3.5C2 7 1.5 8.5 1.5 10s.5 3 2 3H5v-2c0-1 .8-2 2-2h3c1 0 1.5-.8 1.5-1.5V5C11.5 3 10 2 7.5 2zM8.5 14c3.5 0 3-2 3-3V9.5H8V9h4.5c1.5 0 2-1.5 2-3S14 3 12.5 3H11v2c0 1-.8 2-2 2"
+            />
+          </svg>
+        </i>
+        <i title="Docker">
+          <svg viewBox="0 0 16 16">
+            <path d="M2 5l6-3 6 3v6l-6 3-6-3zM2 5l6 3 6-3M8 8v6" />
+          </svg>
+        </i>
+        <i title="AI Assistant (Shift+Enter in Editor)">
+          <svg viewBox="0 0 16 16">
+            <circle cx="8" cy="9" r="5" />
+            <circle cx="6" cy="8.5" r=".8" />
+            <circle cx="10" cy="8.5" r=".8" />
+            <path d="M4 5L3 2M12 5l1-3" />
+          </svg>
+        </i>
+        <i title="Git Graph">
+          <svg viewBox="0 0 16 16">
+            <rect x="2" y="2" width="5" height="4" />
+            <rect x="9" y="10" width="5" height="4" />
+            <path d="M4.5 6v6h4.5M4.5 8h4.5" />
+          </svg>
+        </i>
+        <span class="sp"></span>
+        <i style="height: 44px" title="Accounts">
+          <svg viewBox="0 0 16 16">
+            <circle cx="8" cy="8" r="6.5" />
+            <circle cx="8" cy="6.5" r="2.2" />
+            <path d="M3.8 12.5c1-2 2.5-2.8 4.2-2.8s3.2.8 4.2 2.8" />
+          </svg>
+          <span class="badge">1</span>
+        </i>
+        <i style="height: 44px" title="Manage">
+          <svg viewBox="0 0 16 16">
+            <circle cx="8" cy="8" r="2.3" />
+            <circle cx="8" cy="8" r="5.5" stroke-dasharray="2.2 1.4" />
+          </svg>
+        </i>
+      </div>
+
+      <div id="side">
+        <div id="explorer-view">
+          <div class="sh">
+            <span>Explorer</span>
+            <div class="sh-acts">
+              <span id="btn-new-file" class="icon-btn" title="New File...">
+                <svg viewBox="0 0 16 16">
+                  <path d="M4 1.5h5.5L13 5v9.5H4zM9.5 1.5V5H13M8.5 7.5v4M6.5 9.5h4" />
+                </svg>
+              </span>
+              <span title="More Actions">···</span>
+            </div>
+          </div>
+
+          <div id="exp-scroll">
+            <div id="sec-open" class="sec">
+              <svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" /></svg>
+              Open Editors
+            </div>
+            <div id="open-editors-list" class="section-body"></div>
+
+            <div id="sec-ws" class="sec">
+              <svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" /></svg>
+              Untitled (Workspace)
+              <span class="sec-r">
+                <span id="btn-ws-new-file" class="icon-btn" title="New File...">
+                  <svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" /></svg>
+                </span>
+              </span>
+            </div>
+            <div id="ws-body" class="section-body">
+              <div id="folder-row" class="row" style="padding-left: 12px">
+                <svg viewBox="0 0 16 16" style="width: 14px; height: 14px">
+                  <path d="M4 6l4 4 4-4" />
+                </svg>
+                <span class="name">New folder (3)</span>
+                <span class="acts">
+                  <i id="btn-folder-new-file" title="New File...">
+                    <svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" /></svg>
+                  </i>
+                </span>
+              </div>
+              <div id="file-list" class="section-body"></div>
+              <div id="new-file-row" class="inline-input-row" style="display: none">
+                <span class="ci">·</span>
+                <input
+                  id="new-file-input"
+                  type="text"
+                  placeholder="filename.ext (e.g. main.py)"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div id="sec-outline" class="sec bt" style="height: 22px">
+            <svg viewBox="0 0 16 16"><path d="M6 4l4 4-4 4" /></svg>
+            Outline
+          </div>
+          <div id="outline-list" class="outline-list hide"></div>
+
+          <div id="sec-timeline" class="sec bt" style="height: 22px">
+            <svg viewBox="0 0 16 16"><path d="M6 4l4 4-4 4" /></svg>
+            Timeline
+          </div>
+          <div id="timeline-list" class="outline-list hide" style="padding: 4px 18px; color: #858585; font-size: 12px">
+            Local edits saved in browser storage
+          </div>
+        </div>
+
+        <div id="search-view">
+          <div class="sh"><span>Search</span></div>
+          <div id="search-box-wrap">
+            <input
+              id="ws-search-input"
+              type="text"
+              placeholder="Search in workspace files"
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </div>
+          <div id="search-results"></div>
+        </div>
+      </div>
+
+      <div id="ws">
+        <div id="tabs">
+          <div class="r">
+            <svg viewBox="0 0 16 16">
+              <rect x="2" y="2" width="12" height="12" rx="1" />
+              <path d="M8 2v12" />
+            </svg>
+            <span>···</span>
+          </div>
+        </div>
+
+        <div id="crumb">
+          New folder (3)
+          <svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5" /></svg>
+          <span id="crumb-icon" class="ci" style="font: 700 11px Consolas; color: #519aba">C</span>
+          <span id="crumb-name">today.c</span>
+        </div>
+
+        <div id="edwrap">
+          <div id="editor"></div>
+          <div id="empty-editor">Select a file from Explorer or click + to create a new file</div>
+        </div>
+
+        <div id="term">
+          <div class="th">
+            <b data-panel="problems">Problems <span id="prob-badge"></span></b>
+            <b data-panel="output">Output</b>
+            <b data-panel="debug">Debug Console</b>
+            <b data-panel="terminal" class="on">Terminal</b>
+            <b data-panel="ports">Ports</b>
+            <div class="tools">
+              <svg viewBox="0 0 16 16">
+                <rect x="2" y="3" width="12" height="10" rx="1" />
+                <path d="M5 6l2 2-2 2" />
+              </svg>
+              powershell
+              <svg viewBox="0 0 16 16" title="Warning">
+                <path d="M8 2L1.5 13.5h13zM8 6.5v3.5M8 11.8v.2" />
+              </svg>
+              <svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" /></svg>
+              <svg viewBox="0 0 16 16" style="width: 10px"><path d="M4 6l4 4 4-4" /></svg>
+              <svg viewBox="0 0 16 16">
+                <rect x="2" y="2" width="12" height="12" rx="1" />
+                <path d="M8 2v12" />
+              </svg>
+              <svg id="btn-term-clear" viewBox="0 0 16 16" title="Clear Terminal">
+                <path d="M3 4h10M6 4V2h4v2M4.5 4l.7 10h5.6l.7-10" />
+              </svg>
+              <span>···</span>
+              <svg viewBox="0 0 16 16">
+                <path d="M3 6V3h3M13 6V3h-3M3 10v3h3M13 10v3h-3" />
+              </svg>
+              <svg id="btn-term-close" viewBox="0 0 16 16" title="Close Panel">
+                <path d="M3 3l10 10M13 3L3 13" />
+              </svg>
+            </div>
+          </div>
+          <div id="panel-body">
+            <div id="tb">
+              <div id="term-history"></div>
+              <div class="term-input-line">
+                <span>PS D:\New folder (3)&gt;&nbsp;</span>
+                <input id="term-cmd" type="text" autocomplete="off" spellcheck="false" />
+              </div>
+            </div>
+            <div id="problems-pane"></div>
+            <div id="placeholder-pane"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="st">
+      <span class="rm" title="Independent AI Code Editor">
+        <svg viewBox="0 0 16 16">
+          <path d="M5 4L1.5 8 5 12M11 4l3.5 4L11 12" />
+        </svg>
+      </span>
+      <span id="diag-status" style="cursor: pointer" title="View Problems">⊗ 0 &nbsp;⚠ 0</span>
+      <div class="g">
+        <span id="pos">Ln 4, Col 2</span>
+        <span>Spaces: 4</span>
+        <span>UTF-8</span>
+        <span>CRLF</span>
+        <span>{ } <strong id="lang" style="font-weight: 400">C</strong></span>
+        <span id="ai">✦ AI generating… (Esc to cancel)</span>
+        <span>Go Live</span>
+        <span>🔔</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs/loader.js"></script>
+  <script>
+    (function () {
+      const WS_KEY = "codescribe:workspace:v2";
+      const PREV_WS_KEY = "codescribe:workspace:v1";
+      const LEGACY_KEY = "codescribe:content";
+      const MONACO_BASE = "https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/";
+      const DEFAULT_TODAY_C = '#include <stdio.h>\nint main(){\n    printf("Hello Worlds")\n}';
+
+      const EXT_MAP = {
+        c: { lang: "c", label: "C", icon: "C", color: "#519aba" },
+        h: { lang: "c", label: "C", icon: "H", color: "#519aba" },
+        cpp: { lang: "cpp", label: "C++", icon: "C+", color: "#519aba" },
+        cc: { lang: "cpp", label: "C++", icon: "C+", color: "#519aba" },
+        hpp: { lang: "cpp", label: "C++", icon: "H+", color: "#519aba" },
+        py: { lang: "python", label: "Python", icon: "PY", color: "#3572A5" },
+        js: { lang: "javascript", label: "JavaScript", icon: "JS", color: "#f1e05a" },
+        mjs: { lang: "javascript", label: "JavaScript", icon: "JS", color: "#f1e05a" },
+        ts: { lang: "typescript", label: "TypeScript", icon: "TS", color: "#3178c6" },
+        java: { lang: "java", label: "Java", icon: "J", color: "#b07219" },
+        sql: { lang: "sql", label: "SQL", icon: "SQ", color: "#e38c00" },
+        html: { lang: "html", label: "HTML", icon: "<>", color: "#e34c26" },
+        css: { lang: "css", label: "CSS", icon: "#", color: "#563d7c" },
+        r: { lang: "r", label: "R", icon: "R", color: "#198ce7" },
+        json: { lang: "json", label: "JSON", icon: "{}", color: "#cbcb41" },
+        md: { lang: "markdown", label: "Markdown", icon: "M", color: "#519aba" }
+      };
+
+      const LANG_PATTERNS = [
+        ["cpp", /c\+\+|\bcpp\b/],
+        ["python", /python|\bpy\b/],
+        ["typescript", /typescript|\bts\b/],
+        ["javascript", /javascript|node\.?js|\bjs\b/],
+        ["java", /\bjava\b/],
+        ["sql", /\bsql\b|mysql|postgres|sqlite|query/],
+        ["html", /\bhtml\b/],
+        ["css", /\bcss\b/],
+        ["r", /\br (program|language|code|script)|in r\b/],
+        ["c", /\bc (program|code|language)|in c\b|\bc\b program/]
+      ];
+
+      const LANG_NAMES = {
+        c: "C",
+        cpp: "C++",
+        python: "Python",
+        java: "Java",
+        javascript: "JavaScript",
+        typescript: "TypeScript",
+        sql: "SQL",
+        html: "HTML",
+        css: "CSS",
+        r: "R",
+        json: "JSON",
+        markdown: "Markdown",
+        dockerfile: "Dockerfile",
+        plaintext: "Plain Text"
+      };
+
+      const PROTECTED_FILES = new Set(["today.c"]);
+
+      function createInitialWorkspace() {
+        let todayContent = DEFAULT_TODAY_C;
+        try {
+          const legacy = localStorage.getItem(LEGACY_KEY);
+          if (legacy != null) todayContent = legacy;
+        } catch (_) {}
+
+        return {
+          files: {
+            "today.c": todayContent
+          },
+          openTabs: ["today.c"],
+          activeFile: "today.c"
+        };
+      }
+
+      function loadWorkspace() {
+        try {
+          let raw = localStorage.getItem(WS_KEY);
+          if (!raw) {
+            const prevRaw = localStorage.getItem(PREV_WS_KEY);
+            if (!prevRaw) return createInitialWorkspace();
+            const prev = JSON.parse(prevRaw);
+            if (prev && typeof prev.files === "object") {
+              delete prev.files[".dockerignore"];
+              delete prev.files["Dockerfile"];
+              if (!("today.c" in prev.files)) prev.files["today.c"] = DEFAULT_TODAY_C;
+              const openTabs = Array.isArray(prev.openTabs)
+                ? prev.openTabs.filter((f) => f in prev.files)
+                : ["today.c"];
+              const activeFile =
+                prev.activeFile && prev.activeFile in prev.files
+                  ? prev.activeFile
+                  : openTabs[0] || "today.c";
+              return { files: prev.files, openTabs, activeFile };
+            }
+            return createInitialWorkspace();
+          }
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed.files !== "object") {
+            return createInitialWorkspace();
+          }
+          return {
+            files: parsed.files,
+            openTabs: Array.isArray(parsed.openTabs) ? parsed.openTabs.filter((f) => f in parsed.files) : [],
+            activeFile: parsed.activeFile && parsed.activeFile in parsed.files ? parsed.activeFile : null
+          };
+        } catch (_) {
+          return createInitialWorkspace();
+        }
+      }
+
+      let ws = loadWorkspace();
+      let editor = null;
+      const models = new Map();
+      let busy = false;
+      let controller = null;
+      let saveTimer = null;
+      let flashTimer = null;
+      let activeSidebar = "explorer";
+
+      const $ = (id) => document.getElementById(id);
+
+      function saveWorkspace() {
+        try {
+          if (ws.activeFile && models.has(ws.activeFile)) {
+            ws.files[ws.activeFile] = models.get(ws.activeFile).getValue();
+          }
+          localStorage.setItem(WS_KEY, JSON.stringify(ws));
+        } catch (_) {}
+      }
+
+      function getFileMeta(filename) {
+        if (filename === "Dockerfile" || filename === ".dockerignore") {
+          return {
+            lang: filename === "Dockerfile" ? "dockerfile" : "plaintext",
+            label: filename === "Dockerfile" ? "Dockerfile" : "Ignore",
+            docker: true,
+            color: filename === ".dockerignore" ? "#6d8086" : "#519aba"
+          };
+        }
+        const ext = filename.includes(".") ? filename.split(".").pop().toLowerCase() : "";
+        return EXT_MAP[ext] || { lang: "plaintext", label: "Plain Text", icon: "·", color: "#cccccc" };
+      }
+
+      function getOrCreateModel(filename) {
+        if (models.has(filename)) return models.get(filename);
+        const meta = getFileMeta(filename);
+        const uri = monaco.Uri.parse("file:///" + encodeURIComponent(filename));
+        const model = monaco.editor.createModel(ws.files[filename] || "", meta.lang, uri);
+        model.onDidChangeContent(() => {
+          ws.files[filename] = model.getValue();
+          clearTimeout(saveTimer);
+          saveTimer = setTimeout(() => {
+            saveWorkspace();
+            updateOutline();
+          }, 300);
+        });
+        models.set(filename, model);
+        return model;
+      }
+
+      function renderFileIcon(filename) {
+        const meta = getFileMeta(filename);
+        if (meta.docker) {
+          return `<svg class="d" viewBox="0 0 16 16" style="color:${meta.color}"><path d="M1 9h14v1c0 3-3 5-6 5s-6-2-6-5zM3 6h2v3H3zM6 6h2v3H6zM9 6h2v3H9z"/></svg>`;
+        }
+        return `<span class="ci" style="color:${meta.color}">${meta.icon}</span>`;
+      }
+
+      function renderExplorer() {
+        const openList = $("open-editors-list");
+        openList.innerHTML = "";
+        for (const name of ws.openTabs) {
+          const row = document.createElement("div");
+          row.className = "row" + (ws.activeFile === name ? " sel" : "");
+          row.style.paddingLeft = "12px";
+          row.innerHTML = `
+            <span class="oe-close" title="Close Editor" style="display:grid;place-items:center;width:14px;height:14px">
+              <svg viewBox="0 0 16 16" style="width:12px;height:12px"><path d="M3 3l10 10M13 3L3 13"/></svg>
+            </span>
+            ${renderFileIcon(name)}
+            <span class="name" style="font-style:${ws.activeFile === name ? "italic" : "normal"}">${escapeHtml(name)}</span>
+          `;
+          row.querySelector(".oe-close").onclick = (e) => {
+            e.stopPropagation();
+            closeTab(name);
+          };
+          row.onclick = () => openFile(name);
+          openList.appendChild(row);
+        }
+
+        const fileList = $("file-list");
+        fileList.innerHTML = "";
+        const sortedNames = Object.keys(ws.files).sort((a, b) => a.localeCompare(b));
+        for (const name of sortedNames) {
+          const row = document.createElement("div");
+          row.className = "row" + (ws.activeFile === name ? " sel" : "");
+          row.style.paddingLeft = "30px";
+          const canDelete = !PROTECTED_FILES.has(name);
+          row.innerHTML = `
+            ${renderFileIcon(name)}
+            <span class="name">${escapeHtml(name)}</span>
+            <span class="acts">
+              ${
+                canDelete
+                  ? `<i class="act-del" title="Delete File"><svg viewBox="0 0 16 16"><path d="M3 4h10M6 4V2h4v2M4.5 4l.7 10h5.6l.7-10"/></svg></i>`
+                  : ""
+              }
+            </span>
+          `;
+          row.onclick = () => openFile(name);
+          if (canDelete) {
+            row.querySelector(".act-del").onclick = (e) => {
+              e.stopPropagation();
+              deleteFile(name);
+            };
+          }
+          fileList.appendChild(row);
+        }
+      }
+
+      function renderTabs() {
+        const tabsEl = $("tabs");
+        const rightEl = tabsEl.querySelector(".r");
+        tabsEl.querySelectorAll(".tab").forEach((el) => el.remove());
+
+        for (const name of ws.openTabs) {
+          const tab = document.createElement("div");
+          tab.className = "tab" + (ws.activeFile === name ? " active" : "");
+          tab.innerHTML = `
+            ${renderFileIcon(name)}
+            <span>${escapeHtml(name)}</span>
+            <span class="tab-close" title="Close (Ctrl+W)">
+              <svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13"/></svg>
+            </span>
+          `;
+          tab.onclick = () => openFile(name);
+          tab.querySelector(".tab-close").onclick = (e) => {
+            e.stopPropagation();
+            closeTab(name);
+          };
+          tabsEl.insertBefore(tab, rightEl);
+        }
+      }
+
+      function updateCrumbAndStatus() {
+        if (!ws.activeFile) {
+          $("crumb").style.visibility = "hidden";
+          $("empty-editor").classList.add("on");
+          $("lang").textContent = "Plain Text";
+          $("pos").textContent = "Ln 1, Col 1";
+          return;
+        }
+        $("crumb").style.visibility = "visible";
+        $("empty-editor").classList.remove("on");
+        const meta = getFileMeta(ws.activeFile);
+        const crumbIcon = $("crumb-icon");
+        crumbIcon.textContent = meta.docker ? "D" : meta.icon;
+        crumbIcon.style.color = meta.color;
+        $("crumb-name").textContent = ws.activeFile;
+
+        if (editor && editor.getModel()) {
+          const langId = editor.getModel().getLanguageId();
+          $("lang").textContent = LANG_NAMES[langId] || meta.label;
+          const p = editor.getPosition();
+          if (p) $("pos").textContent = `Ln ${p.lineNumber}, Col ${p.column}`;
+        }
+      }
+
+      function openFile(name) {
+        if (!(name in ws.files)) return;
+        if (!ws.openTabs.includes(name)) {
+          ws.openTabs.push(name);
+        }
+        ws.activeFile = name;
+        if (editor) {
+          const model = getOrCreateModel(name);
+          editor.setModel(model);
+          editor.focus();
+        }
+        renderExplorer();
+        renderTabs();
+        updateCrumbAndStatus();
+        updateOutline();
+        saveWorkspace();
+      }
+
+      function closeTab(name) {
+        const idx = ws.openTabs.indexOf(name);
+        if (idx === -1) return;
+        ws.openTabs.splice(idx, 1);
+        if (ws.activeFile === name) {
+          ws.activeFile = ws.openTabs[idx] || ws.openTabs[idx - 1] || null;
+          if (editor) {
+            if (ws.activeFile) {
+              editor.setModel(getOrCreateModel(ws.activeFile));
+            } else {
+              editor.setModel(null);
+            }
+          }
+        }
+        renderExplorer();
+        renderTabs();
+        updateCrumbAndStatus();
+        updateOutline();
+        saveWorkspace();
+      }
+
+      function createNewFile(rawName) {
+        const name = rawName.trim().replace(/[\\/]/g, "");
+        if (!name) return;
+        if (!(name in ws.files)) {
+          ws.files[name] = "";
+        }
+        openFile(name);
+      }
+
+      function deleteFile(name) {
+        if (PROTECTED_FILES.has(name) || !(name in ws.files)) return;
+        if (models.has(name)) {
+          models.get(name).dispose();
+          models.delete(name);
+        }
+        delete ws.files[name];
+        closeTab(name);
+        renderExplorer();
+        saveWorkspace();
+      }
+
+      function showNewFilePrompt() {
+        if ($("side").classList.contains("hide")) toggleSide();
+        if (activeSidebar !== "explorer") switchSidebar("explorer");
+        $("ws-body").classList.remove("hide");
+        $("file-list").classList.remove("hide");
+        const row = $("new-file-row");
+        const input = $("new-file-input");
+        row.style.display = "flex";
+        input.value = "";
+        input.focus();
+      }
+
+      function hideNewFilePrompt() {
+        $("new-file-row").style.display = "none";
+        $("new-file-input").value = "";
+      }
+
+      function escapeHtml(str) {
+        return str
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function flashStatus(text) {
+        const el = $("ai");
+        el.textContent = text;
+        el.className = "on";
+        clearTimeout(flashTimer);
+        flashTimer = setTimeout(() => {
+          if (!busy) el.className = "";
+        }, 4000);
+      }
+
+      function cleanCodeOutput(text) {
+        return text
+          .replace(/^\s*```[\w+#-]*\n?/, "")
+          .replace(/\n?```\s*$/, "")
+          .replace(/\r/g, "");
+      }
+
+      function extractQuestion() {
+        if (!editor || !editor.getModel()) return null;
+        const model = editor.getModel();
+        const selection = editor.getSelection();
+
+        if (!selection.isEmpty()) {
+          return {
+            text: model.getValueInRange(selection),
+            endLine: selection.endLineNumber
+          };
+        }
+
+        let line = editor.getPosition().lineNumber;
+        const lineCount = model.getLineCount();
+
+        if (!model.getLineContent(line).trim()) {
+          let k = line;
+          while (k > 1 && !model.getLineContent(k).trim()) k--;
+          line = k;
+        }
+
+        if (!model.getLineContent(line).trim()) return null;
+
+        let startLine = line;
+        let endLine = line;
+        while (startLine > 1 && model.getLineContent(startLine - 1).trim()) startLine--;
+        while (endLine < lineCount && model.getLineContent(endLine + 1).trim()) endLine++;
+
+        return {
+          text: model.getValueInRange({
+            startLineNumber: startLine,
+            startColumn: 1,
+            endLineNumber: endLine,
+            endColumn: model.getLineMaxColumn(endLine)
+          }),
+          endLine
+        };
+      }
+
+      async function generate() {
+        if (busy) {
+          flashStatus("✦ AI is already generating…");
+          return;
+        }
+        if (!editor || !editor.getModel()) {
+          flashStatus("✦ Open a file first");
+          return;
+        }
+
+        const q = extractQuestion();
+        if (!q || !q.text.trim()) {
+          flashStatus("✦ Type a question first");
+          return;
+        }
+
+        const model = editor.getModel();
+        const hint = LANG_NAMES[model.getLanguageId()] || model.getLanguageId();
+
+        busy = true;
+        controller = new AbortController();
+        editor.updateOptions({ readOnly: true });
+
+        const statusEl = $("ai");
+        clearTimeout(flashTimer);
+        statusEl.textContent = "✦ AI generating… (Esc to cancel)";
+        statusEl.className = "on";
+
+        const endCol = model.getLineMaxColumn(q.endLine);
+        const startOffset = model.getOffsetAt({ lineNumber: q.endLine, column: endCol });
+        let insertedLength = 0;
+        let started = false;
+        let rawStreamed = "";
+        let hadStatusNotice = false;
+
+        function applyStreamedText(text) {
+          editor.updateOptions({ readOnly: false });
+          const startPos = model.getPositionAt(startOffset);
+          const endPos = model.getPositionAt(startOffset + insertedLength);
+          const insertion = "\n" + text;
+
+          if (!started) {
+            editor.pushUndoStop();
+            started = true;
+          }
+
+          editor.executeEdits("ai", [
+            {
+              range: {
+                startLineNumber: startPos.lineNumber,
+                startColumn: startPos.column,
+                endLineNumber: endPos.lineNumber,
+                endColumn: endPos.column
+              },
+              text: insertion,
+              forceMoveMarkers: true
+            }
+          ]);
+
+          insertedLength = insertion.length;
+          const nextPos = model.getPositionAt(startOffset + insertedLength);
+          editor.setPosition(nextPos);
+          editor.revealPosition(nextPos);
+          editor.updateOptions({ readOnly: true });
+        }
+
+        try {
+          const response = await fetch("/api/generate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ question: q.text, language: hint }),
+            signal: controller.signal
+          });
+
+          if (!response.ok) {
+            let errMsg = "Request failed (" + response.status + ")";
+            try {
+              const errData = await response.json();
+              if (errData && errData.error) errMsg = errData.error;
+            } catch (_) {}
+            throw new Error(errMsg);
+          }
+
+          const reader = response.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+
+            buffer += decoder.decode(value, { stream: true });
+            const events = buffer.split(/\r?\n\r?\n/);
+            buffer = events.pop() || "";
+
+            for (const evt of events) {
+              const dataLines = evt
+                .split(/\r?\n/)
+                .filter((l) => l.startsWith("data:"))
+                .map((l) => l.slice(5).trim());
+
+              if (!dataLines.length) continue;
+
+              const payload = JSON.parse(dataLines.join("\n"));
+              if (payload.error) throw new Error(payload.error);
+              if (payload.done) {
+                await reader.cancel();
+                break;
+              }
+              if (typeof payload.text === "string" && payload.text.length > 0) {
+                rawStreamed += payload.text;
+                const cleaned = cleanCodeOutput(rawStreamed);
+                if (cleaned) applyStreamedText(cleaned);
+              }
+            }
+          }
+        } catch (err) {
+          hadStatusNotice = true;
+          if (controller && controller.signal.aborted) {
+            flashStatus("✦ Generation cancelled");
+          } else {
+            flashStatus("✦ AI error: " + ((err && err.message) || "failed"));
+          }
+        }
+
+        editor.updateOptions({ readOnly: false });
+
+        if (started) {
+          editor.pushUndoStop();
+          const lowerQuestion = q.text.toLowerCase();
+          for (let i = 0; i < LANG_PATTERNS.length; i++) {
+            if (LANG_PATTERNS[i][1].test(lowerQuestion)) {
+              monaco.editor.setModelLanguage(model, LANG_PATTERNS[i][0]);
+              $("lang").textContent = LANG_NAMES[LANG_PATTERNS[i][0]];
+              break;
+            }
+          }
+        }
+
+        busy = false;
+        controller = null;
+        if (!hadStatusNotice) statusEl.className = "";
+        saveWorkspace();
+        updateOutline();
+        editor.focus();
+      }
+
+      function updateDiagnostics() {
+        if (!window.monaco) return;
+        const markers = monaco.editor.getModelMarkers({});
+        let errors = 0;
+        let warnings = 0;
+        const pane = $("problems-pane");
+        pane.innerHTML = "";
+
+        for (const m of markers) {
+          if (m.severity === monaco.MarkerSeverity.Error) errors++;
+          else if (m.severity === monaco.MarkerSeverity.Warning) warnings++;
+
+          const filename = decodeURIComponent((m.resource.path || "").replace(/^\//, "")) || "file";
+          const item = document.createElement("div");
+          item.className = "prob-item";
+          const isErr = m.severity === monaco.MarkerSeverity.Error;
+          item.innerHTML = `
+            <span class="${isErr ? "prob-err" : "prob-warn"}">${isErr ? "⊗" : "⚠"}</span>
+            <span>${escapeHtml(m.message)}</span>
+            <span style="color:#858585;margin-left:auto">${escapeHtml(filename)} [${m.startLineNumber}, ${m.startColumn}]</span>
+          `;
+          item.onclick = () => {
+            if (filename in ws.files) openFile(filename);
+            if (editor) {
+              editor.setPosition({ lineNumber: m.startLineNumber, column: m.startColumn });
+              editor.revealLineInCenter(m.startLineNumber);
+              editor.focus();
+            }
+          };
+          pane.appendChild(item);
+        }
+
+        if (!markers.length) {
+          pane.innerHTML = '<div style="color:#858585">No problems have been detected in the workspace.</div>';
+        }
+
+        $("diag-status").innerHTML = `⊗ ${errors} &nbsp;⚠ ${warnings}`;
+        $("prob-badge").textContent = markers.length ? `(${markers.length})` : "";
+      }
+
+      function updateOutline() {
+        const list = $("outline-list");
+        if (list.classList.contains("hide") || !editor || !editor.getModel()) return;
+        const lines = editor.getModel().getLinesContent();
+        list.innerHTML = "";
+        const symRegex = /^\s*(?:def|function|class|int|void|double|float|char|bool|public|private|async\s+function)\s+([A-Za-z_]\w*)\s*[({:]/;
+        let count = 0;
+
+        lines.forEach((line, idx) => {
+          const match = line.match(symRegex);
+          if (match) {
+            count++;
+            const row = document.createElement("div");
+            row.className = "row";
+            row.style.paddingLeft = "20px";
+            row.innerHTML = `<span class="ci" style="color:#b180d7">ƒ</span><span class="name">${escapeHtml(match[1])}</span><span style="color:#858585;font-size:11px">:${idx + 1}</span>`;
+            row.onclick = () => {
+              editor.setPosition({ lineNumber: idx + 1, column: 1 });
+              editor.revealLineInCenter(idx + 1);
+              editor.focus();
+            };
+            list.appendChild(row);
+          }
+        });
+
+        if (!count) {
+          list.innerHTML = '<div style="padding:4px 18px;color:#858585;font-size:12px">No symbols found</div>';
+        }
+      }
+
+      function runWorkspaceSearch(query) {
+        const container = $("search-results");
+        container.innerHTML = "";
+        const q = query.trim().toLowerCase();
+        if (!q) return;
+
+        for (const [name, content] of Object.entries(ws.files)) {
+          const lines = content.split(/\r?\n/);
+          const matches = [];
+          lines.forEach((line, idx) => {
+            if (line.toLowerCase().includes(q)) {
+              matches.push({ lineNum: idx + 1, text: line.trim() });
+            }
+          });
+          if (matches.length) {
+            const header = document.createElement("div");
+            header.className = "sr-file";
+            header.textContent = `${name} (${matches.length})`;
+            container.appendChild(header);
+
+            for (const m of matches.slice(0, 30)) {
+              const item = document.createElement("div");
+              item.className = "sr-line";
+              item.textContent = `${m.lineNum}: ${m.text}`;
+              item.onclick = () => {
+                openFile(name);
+                if (editor) {
+                  editor.setPosition({ lineNumber: m.lineNum, column: 1 });
+                  editor.revealLineInCenter(m.lineNum);
+                  editor.focus();
+                }
+              };
+              container.appendChild(item);
+            }
+          }
+        }
+
+        if (!container.children.length) {
+          container.innerHTML = '<div style="padding:8px 12px;color:#858585">No results found</div>';
+        }
+      }
+
+      function switchPanelTab(panelName) {
+        document.querySelectorAll("#term .th b").forEach((b) => {
+          b.classList.toggle("on", b.dataset.panel === panelName);
+        });
+        $("tb").classList.toggle("hide", panelName !== "terminal");
+        $("problems-pane").classList.toggle("on", panelName === "problems");
+        const ph = $("placeholder-pane");
+        if (panelName === "output" || panelName === "debug" || panelName === "ports") {
+          ph.classList.add("on");
+          ph.innerHTML = `<div style="color:#858585">No ${panelName} messages.</div>`;
+        } else {
+          ph.classList.remove("on");
+        }
+      }
+
+      function appendTermOutput(cmd, output) {
+        const hist = $("term-history");
+        const block = document.createElement("div");
+        block.textContent = `PS D:\\New folder (3)> ${cmd}${output ? "\n" + output : ""}`;
+        hist.appendChild(block);
+        $("tb").scrollTop = $("tb").scrollHeight;
+      }
+
+      function handleTermCommand(raw) {
+        const cmd = raw.trim();
+        if (!cmd) {
+          appendTermOutput("", "");
+          return;
+        }
+        const parts = cmd.split(/\s+/);
+        const op = parts[0].toLowerCase();
+        const arg = parts.slice(1).join(" ");
+
+        if (op === "clear" || op === "cls") {
+          $("term-history").innerHTML = "";
+          return;
+        }
+        if (op === "ls" || op === "dir") {
+          appendTermOutput(cmd, Object.keys(ws.files).sort().join("    "));
+          return;
+        }
+        if (op === "pwd") {
+          appendTermOutput(cmd, "D:\\New folder (3)");
+          return;
+        }
+        if (op === "cat" || op === "type") {
+          if (!arg || !(arg in ws.files)) {
+            appendTermOutput(cmd, `File not found: ${arg}`);
+          } else {
+            appendTermOutput(cmd, ws.files[arg]);
+          }
+          return;
+        }
+        if (op === "touch" && arg) {
+          createNewFile(arg);
+          appendTermOutput(cmd, `Created ${arg}`);
+          return;
+        }
+        if (op === "rm" && arg) {
+          if (PROTECTED_FILES.has(arg)) {
+            appendTermOutput(cmd, `Protected default file: ${arg}`);
+          } else if (arg in ws.files) {
+            deleteFile(arg);
+            appendTermOutput(cmd, `Removed ${arg}`);
+          } else {
+            appendTermOutput(cmd, `File not found: ${arg}`);
+          }
+          return;
+        }
+        if (op === "help") {
+          appendTermOutput(
+            cmd,
+            "Available commands: ls, dir, cat <file>, touch <file>, rm <file>, pwd, clear, cls"
+          );
+          return;
+        }
+        appendTermOutput(cmd, `Command '${cmd}' is a shell placeholder. Type 'help' for built-in commands.`);
+      }
+
+      function switchSidebar(mode) {
+        activeSidebar = mode;
+        $("explorer-view").classList.toggle("hide", mode !== "explorer");
+        $("search-view").classList.toggle("on", mode === "search");
+        $("act-explorer").classList.toggle("on", mode === "explorer");
+        $("act-search").classList.toggle("on", mode === "search");
+        if (mode === "search") $("ws-search-input").focus();
+      }
+
+      function toggleSide() {
+        const hidden = $("side").classList.toggle("hide");
+        $("act-explorer").classList.toggle("on", !hidden && activeSidebar === "explorer");
+        $("act-search").classList.toggle("on", !hidden && activeSidebar === "search");
+      }
+
+      function toggleTerm() {
+        $("term").classList.toggle("hide");
+      }
+
+      require.config({ paths: { vs: MONACO_BASE + "vs" } });
+
+      window.MonacoEnvironment = {
+        getWorkerUrl: function () {
+          return (
+            "data:text/javascript;charset=utf-8," +
+            encodeURIComponent(
+              "self.MonacoEnvironment={baseUrl:'" +
+                MONACO_BASE +
+                "'};importScripts('" +
+                MONACO_BASE +
+                "vs/base/worker/workerMain.js');"
+            )
+          );
+        }
+      };
+
+      require(["vs/editor/editor.main"], function () {
+        monaco.editor.defineTheme("cs", {
+          base: "vs-dark",
+          inherit: true,
+          rules: [],
+          colors: {
+            "editor.background": "#1e1e1e",
+            "editorGutter.background": "#1e1e1e",
+            "editor.lineHighlightBackground": "#1e1e1e",
+            "editor.lineHighlightBorder": "#282828",
+            "editorLineNumber.foreground": "#6e7681",
+            "editorLineNumber.activeForeground": "#cccccc",
+            "editorIndentGuide.background1": "#404040",
+            "minimap.background": "#1e1e1e",
+            "scrollbarSlider.background": "#79797933"
+          }
+        });
+
+        editor = monaco.editor.create($("editor"), {
+          model: null,
+          theme: "cs",
+          fontFamily: "Consolas, 'Courier New', monospace",
+          fontSize: 14,
+          lineHeight: 19,
+          automaticLayout: true,
+          minimap: { enabled: true },
+          tabSize: 4,
+          insertSpaces: true,
+          matchBrackets: "always",
+          guides: { indentation: true, bracketPairs: false },
+          renderLineHighlight: "all",
+          scrollBeyondLastLine: true,
+          bracketPairColorization: { enabled: true },
+          padding: { top: 6 },
+          lineNumbersMinChars: 3,
+          glyphMargin: false,
+          folding: true
+        });
+
+        if (ws.activeFile) {
+          const initialModel = getOrCreateModel(ws.activeFile);
+          editor.setModel(initialModel);
+          const endPos = initialModel.getPositionAt(initialModel.getValue().length);
+          editor.setPosition(endPos);
+        }
+        editor.focus();
+
+        editor.addCommand(monaco.KeyMod.Shift | monaco.KeyCode.Enter, generate);
+        editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
+          saveWorkspace();
+          flashStatus("Saved locally");
+        });
+        editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyB, toggleSide);
+        editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Backquote, toggleTerm);
+
+        editor.onKeyDown((e) => {
+          if (e.keyCode === monaco.KeyCode.Escape && busy && controller) {
+            controller.abort();
+            e.preventDefault();
+          }
+        });
+
+        editor.onDidChangeCursorPosition((e) => {
+          $("pos").textContent = `Ln ${e.position.lineNumber}, Col ${e.position.column}`;
+        });
+
+        monaco.editor.onDidChangeMarkers(updateDiagnostics);
+        renderExplorer();
+        renderTabs();
+        updateCrumbAndStatus();
+        updateDiagnostics();
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && busy && controller) controller.abort();
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
+          e.preventDefault();
+          toggleSide();
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key === "`") {
+          e.preventDefault();
+          toggleTerm();
+        }
+      });
+
+      $("act-explorer").onclick = () => {
+        if ($("side").classList.contains("hide")) toggleSide();
+        else if (activeSidebar === "explorer") toggleSide();
+        switchSidebar("explorer");
+      };
+      $("act-search").onclick = () => {
+        if ($("side").classList.contains("hide")) toggleSide();
+        else if (activeSidebar === "search") toggleSide();
+        switchSidebar("search");
+      };
+
+      $("btn-side").onclick = toggleSide;
+      $("btn-term").onclick = toggleTerm;
+      $("btn-term-close").onclick = toggleTerm;
+      $("btn-term-clear").onclick = () => ($("term-history").innerHTML = "");
+
+      $("btn-new-file").onclick = showNewFilePrompt;
+      $("btn-ws-new-file").onclick = (e) => {
+        e.stopPropagation();
+        showNewFilePrompt();
+      };
+      $("btn-folder-new-file").onclick = (e) => {
+        e.stopPropagation();
+        showNewFilePrompt();
+      };
+      $("menu-new-file").onclick = showNewFilePrompt;
+
+      $("new-file-input").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          const val = e.target.value;
+          hideNewFilePrompt();
+          createNewFile(val);
+        } else if (e.key === "Escape") {
+          hideNewFilePrompt();
+        }
+      });
+      $("new-file-input").addEventListener("blur", hideNewFilePrompt);
+
+      $("sec-open").onclick = () => $("open-editors-list").classList.toggle("hide");
+      $("sec-ws").onclick = () => $("ws-body").classList.toggle("hide");
+      $("folder-row").onclick = () => $("file-list").classList.toggle("hide");
+      $("sec-outline").onclick = () => {
+        $("outline-list").classList.toggle("hide");
+        updateOutline();
+      };
+      $("sec-timeline").onclick = () => $("timeline-list").classList.toggle("hide");
+
+      $("ws-search-input").addEventListener("input", (e) => runWorkspaceSearch(e.target.value));
+
+      document.querySelectorAll("#term .th b").forEach((tab) => {
+        tab.onclick = () => switchPanelTab(tab.dataset.panel);
+      });
+      $("diag-status").onclick = () => {
+        if ($("term").classList.contains("hide")) toggleTerm();
+        switchPanelTab("problems");
+      };
+
+      $("tb").onclick = () => $("term-cmd").focus();
+      $("term-cmd").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          const val = e.target.value;
+          e.target.value = "";
+          handleTermCommand(val);
+        }
+      });
+
+      $("fs").onclick = function () {
+        try {
+          if (document.fullscreenElement) document.exitFullscreen();
+          else document.documentElement.requestFullscreen();
+        } catch (_) {}
+      };
+    })();
+  </script>
+</body>
+</html>

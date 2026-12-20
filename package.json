@@ -1,0 +1,13 @@
+{
+  "name": "codescribe",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "CodeScribe – Independent VS Code-style AI Code Editor powered by Monaco Editor and Gemini streaming",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
