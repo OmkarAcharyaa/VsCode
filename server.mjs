@@ -31,7 +31,7 @@ function loadEnvFile() {
 loadEnvFile();
 
 const PORT = Number(process.env.PORT || 4173);
-const HOST = process.env.HOST || "127.0.0.1";
+const HOST = process.env.HOST || "0.0.0.0";
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
@@ -324,5 +324,6 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`CodeScribe server running at http://${HOST}:${PORT}`);
+  const displayHost = HOST === "0.0.0.0" ? "localhost" : HOST;
+  console.log(`CodeScribe server running at http://${displayHost}:${PORT}`);
 });
