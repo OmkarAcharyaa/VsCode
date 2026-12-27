@@ -271,6 +271,83 @@ async function handleGenerate(req, res) {
   }
 }
 
+const WANDBOX_COMPILERS = {
+  c: "gcc-13.2.0-c",
+  cpp: "gcc-13.2.0",
+  python: "cpython-3.14.10",
+  java: "openjdk-jdk-22+36",
+  javascript: "nodejs-20.17.0",
+  typescript: "typescript-5.6.2",
+  sql: "sqlite-3.46.1",
+  go: "go-1.27.4",
+  rust: "rust-1.100.0",
+  r: "r-4.4.1"
+};
+
+async function handleRun(req, res) {
+  const clientIp = req.socket.remoteAddress || "unknown";
+  if (isRateLimited(clientIp)) {
+    sendJson(res, 429, { error: "Rate limit exceeded. Please try again shortly." });
+    return;
+  }
+
+  let body;
+  try {
+    body = await readJsonBody(req, 128 * 1024);
+  } catch (err) {
+    sendJson(res, err.status || 400, { error: err.message || "Bad request" });
+    return;
+  }
+
+  const code = typeof body.code === "string" ? body.code : "";
+  const language = typeof body.language === "string" ? body.language.trim().toLowerCase() : "c";
+  const stdin = typeof body.stdin === "string" ? body.stdin : "";
+
+  if (!code.trim()) {
+    sendJson(res, 400, { error: "Code is empty." });
+    return;
+  }
+
+  const compiler = WANDBOX_COMPILERS[language];
+  if (!compiler) {
+    sendJson(res, 400, {
+      error: `Execution not supported for '${language}'. Supported: ${Object.keys(WANDBOX_COMPILERS).join(", ")}`
+    });
+    return;
+  }
+
+  try {
+    const upstream = await fetch("https://wandbox.org/api/compile.json", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        compiler,
+        code,
+        stdin
+      }),
+      signal: AbortSignal.timeout(25_000)
+    });
+
+    if (!upstream.ok) {
+      sendJson(res, 502, { error: `Compiler service returned HTTP ${upstream.status}` });
+      return;
+    }
+
+    const result = await upstream.json();
+    sendJson(res, 200, {
+      ok: result.status === "0",
+      status: result.status ?? "1",
+      compiler,
+      stdout: result.program_output || "",
+      stderr: result.program_error || "",
+      compilerOutput: result.compiler_output || "",
+      compilerError: result.compiler_error || ""
+    });
+  } catch (err) {
+    sendJson(res, 502, { error: err?.message || "Compiler request failed" });
+  }
+}
+
 function handleStatic(req, res) {
   const urlPath = (req.url || "/").split("?")[0];
   const relativePath = urlPath === "/" ? "codescribe.html" : urlPath.replace(/^\/+/, "");
@@ -312,6 +389,11 @@ const server = http.createServer((req, res) => {
 
   if (req.method === "POST" && urlPath === "/api/generate") {
     handleGenerate(req, res);
+    return;
+  }
+
+  if (req.method === "POST" && urlPath === "/api/run") {
+    handleRun(req, res);
     return;
   }
 

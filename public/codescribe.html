@@ -569,11 +569,68 @@
     #tabs .r {
       margin-left: auto;
       display: flex;
-      gap: 12px;
+      gap: 8px;
       align-items: center;
       padding: 0 10px;
       color: #cccccc;
       flex: none;
+    }
+
+    .tab-act-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 22px;
+      padding: 0 8px;
+      border-radius: 3px;
+      font-size: 11px;
+      cursor: pointer;
+      color: #cccccc;
+      background: transparent;
+      border: 1px solid transparent;
+    }
+
+    .tab-act-btn:hover {
+      background: var(--hov);
+      color: #ffffff;
+    }
+
+    .tab-act-btn.run {
+      color: #89d185;
+    }
+
+    .tab-act-btn.run:hover {
+      background: #2b3a2b;
+      color: #a6e3a1;
+    }
+
+    .tab-act-btn svg {
+      width: 12px;
+      height: 12px;
+    }
+
+    #stdin-input {
+      width: 150px;
+      height: 20px;
+      background: #252526;
+      border: 1px solid #3c3c3c;
+      border-radius: 3px;
+      color: #cccccc;
+      padding: 0 6px;
+      font: 11px Consolas, monospace;
+      outline: none;
+    }
+
+    #stdin-input:focus {
+      border-color: var(--ac);
+    }
+
+    .term-err {
+      color: #f48771;
+    }
+
+    .term-ok {
+      color: #89d185;
     }
 
     #crumb {
@@ -1049,7 +1106,17 @@
       <div id="ws">
         <div id="tabs">
           <div class="r">
-            <svg viewBox="0 0 16 16">
+            <button id="btn-check-code" class="tab-act-btn" title="Check Syntax / Compile Errors">
+              <svg viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7" /></svg>
+              Check
+            </button>
+            <button id="btn-run-code" class="tab-act-btn run" title="Compile & Run (F5)">
+              <svg viewBox="0 0 16 16" style="fill: currentColor; stroke: none">
+                <path d="M4 2.5l9 5.5-9 5.5z" />
+              </svg>
+              Run
+            </button>
+            <svg viewBox="0 0 16 16" title="Split Editor Right">
               <rect x="2" y="2" width="12" height="12" rx="1" />
               <path d="M8 2v12" />
             </svg>
@@ -1077,6 +1144,14 @@
             <b data-panel="terminal" class="on">Terminal</b>
             <b data-panel="ports">Ports</b>
             <div class="tools">
+              <input
+                id="stdin-input"
+                type="text"
+                placeholder="stdin (optional)"
+                title="Standard input passed to program on Run"
+                autocomplete="off"
+                spellcheck="false"
+              />
               <svg viewBox="0 0 16 16">
                 <rect x="2" y="3" width="12" height="10" rx="1" />
                 <path d="M5 6l2 2-2 2" />
@@ -1162,6 +1237,8 @@
         html: { lang: "html", label: "HTML", icon: "<>", color: "#e34c26" },
         css: { lang: "css", label: "CSS", icon: "#", color: "#563d7c" },
         r: { lang: "r", label: "R", icon: "R", color: "#198ce7" },
+        go: { lang: "go", label: "Go", icon: "GO", color: "#00ADD8" },
+        rs: { lang: "rust", label: "Rust", icon: "RS", color: "#dea584" },
         json: { lang: "json", label: "JSON", icon: "{}", color: "#cbcb41" },
         md: { lang: "markdown", label: "Markdown", icon: "M", color: "#519aba" }
       };
@@ -1190,6 +1267,8 @@
         html: "HTML",
         css: "CSS",
         r: "R",
+        go: "Go",
+        rust: "Rust",
         json: "JSON",
         markdown: "Markdown",
         dockerfile: "Dockerfile",
@@ -1823,12 +1902,119 @@
         }
       }
 
-      function appendTermOutput(cmd, output) {
+      function appendTermOutput(cmd, output, isError = false) {
         const hist = $("term-history");
         const block = document.createElement("div");
-        block.textContent = `PS D:\\New folder (3)> ${cmd}${output ? "\n" + output : ""}`;
+        const header = document.createElement("div");
+        header.textContent = `PS D:\\New folder (3)> ${cmd}`;
+        block.appendChild(header);
+        if (output) {
+          const outEl = document.createElement("div");
+          if (isError) outEl.className = "term-err";
+          outEl.textContent = output;
+          block.appendChild(outEl);
+        }
         hist.appendChild(block);
         $("tb").scrollTop = $("tb").scrollHeight;
+      }
+
+      function parseCompilerMarkers(model, errText) {
+        if (!errText || !window.monaco) return [];
+        const markers = [];
+        const lines = errText.split(/\r?\n/);
+        const maxLine = model.getLineCount();
+
+        for (const line of lines) {
+          let m =
+            line.match(/(?:prog\.[^:]+|Main\.java|[^:\s]+):(\d+):(?:(\d+):)?\s*(error|warning|fatal error):\s*(.+)/i) ||
+            line.match(/File\s+"[^"]+",\s+line\s+(\d+)/i) ||
+            line.match(/line\s+(\d+)/i);
+
+          if (!m) continue;
+          const lineNum = Math.min(Math.max(1, Number(m[1]) || 1), maxLine);
+          const colNum = Number(m[2]) || 1;
+          const isWarn = m[3] && /warning/i.test(m[3]);
+          const msg = (m[4] || line).trim();
+
+          markers.push({
+            severity: isWarn ? monaco.MarkerSeverity.Warning : monaco.MarkerSeverity.Error,
+            message: msg,
+            startLineNumber: lineNum,
+            startColumn: colNum,
+            endLineNumber: lineNum,
+            endColumn: model.getLineMaxColumn(lineNum)
+          });
+        }
+        return markers;
+      }
+
+      let runningCode = false;
+      async function runActiveCode(checkOnly = false) {
+        if (runningCode) return;
+        if (!editor || !editor.getModel() || !ws.activeFile) {
+          flashStatus("✦ Open a file first");
+          return;
+        }
+
+        const model = editor.getModel();
+        const code = model.getValue();
+        const langId = model.getLanguageId();
+        const filename = ws.activeFile;
+        const stdin = ($("stdin-input") && $("stdin-input").value) || "";
+
+        if (!code.trim()) {
+          flashStatus("✦ File is empty");
+          return;
+        }
+
+        if ($("term").classList.contains("hide")) toggleTerm();
+        switchPanelTab("terminal");
+
+        if (langId === "html") {
+          const blob = new Blob([code], { type: "text/html" });
+          const url = URL.createObjectURL(blob);
+          window.open(url, "_blank", "noopener");
+          appendTermOutput(`preview ${filename}`, "Opened HTML preview in a new tab.");
+          return;
+        }
+
+        runningCode = true;
+        monaco.editor.setModelMarkers(model, "compiler", []);
+        flashStatus(checkOnly ? `✦ Checking ${filename}…` : `✦ Compiling & running ${filename}…`);
+
+        try {
+          const res = await fetch("/api/run", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ code, language: langId, stdin, filename })
+          });
+
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.error || `Run failed (${res.status})`);
+          }
+
+          const combinedErr = [data.compilerError, data.stderr].filter(Boolean).join("\n").trim();
+          const markers = parseCompilerMarkers(model, combinedErr);
+          monaco.editor.setModelMarkers(model, "compiler", markers);
+
+          const cmdLabel = `${checkOnly ? "check" : "run"} ${filename} (${data.compiler})`;
+          if (data.ok) {
+            const out = checkOnly
+              ? data.compilerOutput || "✓ No syntax or compile errors."
+              : [data.compilerOutput, data.stdout].filter(Boolean).join("\n") || "(Program finished with no output)";
+            appendTermOutput(cmdLabel, out, false);
+            flashStatus(checkOnly ? "✓ Check passed" : "✓ Run finished");
+          } else {
+            appendTermOutput(cmdLabel, combinedErr || "Execution failed.", true);
+            flashStatus("⊗ Build / runtime error");
+          }
+        } catch (err) {
+          appendTermOutput(`${checkOnly ? "check" : "run"} ${filename}`, err?.message || "Failed to run", true);
+          flashStatus("⊗ " + (err?.message || "Run error"));
+        } finally {
+          runningCode = false;
+        }
       }
 
       function handleTermCommand(raw) {
@@ -1877,10 +2063,20 @@
           }
           return;
         }
+        if (op === "run") {
+          if (arg && arg in ws.files) openFile(arg);
+          runActiveCode(false);
+          return;
+        }
+        if (op === "check") {
+          if (arg && arg in ws.files) openFile(arg);
+          runActiveCode(true);
+          return;
+        }
         if (op === "help") {
           appendTermOutput(
             cmd,
-            "Available commands: ls, dir, cat <file>, touch <file>, rm <file>, pwd, clear, cls"
+            "Available commands: run [file], check [file], ls, dir, cat <file>, touch <file>, rm <file>, pwd, clear, cls"
           );
           return;
         }
@@ -1977,6 +2173,7 @@
         });
         editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyB, toggleSide);
         editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Backquote, toggleTerm);
+        editor.addCommand(monaco.KeyCode.F5, () => runActiveCode(false));
 
         editor.onKeyDown((e) => {
           if (e.keyCode === monaco.KeyCode.Escape && busy && controller) {
@@ -2023,6 +2220,8 @@
       $("btn-term").onclick = toggleTerm;
       $("btn-term-close").onclick = toggleTerm;
       $("btn-term-clear").onclick = () => ($("term-history").innerHTML = "");
+      $("btn-run-code").onclick = () => runActiveCode(false);
+      $("btn-check-code").onclick = () => runActiveCode(true);
 
       $("btn-new-file").onclick = showNewFilePrompt;
       $("btn-ws-new-file").onclick = (e) => {
