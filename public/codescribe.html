@@ -5,7 +5,7 @@
   <title>CodeScribe – Independent AI Code Editor</title>
   <meta
     name="description"
-    content="CodeScribe is an independent VS Code-style dark code editor in the browser built on Monaco with multi-file Explorer, live diagnostics, and inline AI code streaming. Not an official Microsoft product."
+    content="CodeScribe is an independent VS Code-style dark code editor in the browser built on Monaco with multi-file Explorer, multi-language compiler/runner, live diagnostics, and inline AI code streaming. Not an official Microsoft product."
   />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <style>
@@ -65,6 +65,7 @@
       background: var(--bg);
       border-bottom: 1px solid var(--bd);
       position: relative;
+      z-index: 20;
     }
 
     #title .logo {
@@ -82,12 +83,15 @@
     #title .menus span {
       padding: 0 7px;
       line-height: 30px;
-      cursor: default;
+      cursor: pointer;
       color: #cccccc;
+      border-radius: 3px;
     }
 
-    #title .menus span:hover {
+    #title .menus span:hover,
+    #title .menus span.open {
       background: var(--hov);
+      color: #ffffff;
     }
 
     #title .nav {
@@ -117,6 +121,13 @@
       overflow: hidden;
       text-overflow: ellipsis;
       padding: 0 8px;
+      cursor: pointer;
+    }
+
+    #search:hover {
+      background: #252526;
+      border-color: #454545;
+      color: #cccccc;
     }
 
     #search svg {
@@ -137,7 +148,7 @@
       height: 30px;
       display: grid;
       place-items: center;
-      cursor: default;
+      cursor: pointer;
       font-style: normal;
     }
 
@@ -157,6 +168,119 @@
 
     #title .right .lay i {
       width: 24px;
+    }
+
+    /* Dropdown & Context Menus */
+    .vsc-menu {
+      position: fixed;
+      min-width: 210px;
+      background: #252526;
+      border: 1px solid #3c3c3c;
+      border-radius: 4px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+      padding: 4px 0;
+      z-index: 1000;
+      display: none;
+    }
+
+    .vsc-menu.on {
+      display: block;
+    }
+
+    .vsc-menu-item {
+      height: 24px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      font-size: 12px;
+      color: #cccccc;
+      cursor: pointer;
+    }
+
+    .vsc-menu-item:hover {
+      background: #04395e;
+      color: #ffffff;
+    }
+
+    .vsc-menu-item .k {
+      color: #858585;
+      font-size: 11px;
+    }
+
+    .vsc-menu-item:hover .k {
+      color: #d0d0d0;
+    }
+
+    .vsc-menu-sep {
+      height: 1px;
+      background: #3c3c3c;
+      margin: 4px 0;
+    }
+
+    /* Command Palette */
+    #palette-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1100;
+      display: none;
+      justify-content: center;
+      align-items: flex-start;
+      padding-top: 34px;
+      background: rgba(0, 0, 0, 0.25);
+    }
+
+    #palette-overlay.on {
+      display: flex;
+    }
+
+    #palette {
+      width: min(560px, 92vw);
+      background: #252526;
+      border: 1px solid #3c3c3c;
+      border-radius: 5px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+    }
+
+    #palette-input {
+      width: 100%;
+      height: 32px;
+      background: #3c3c3c;
+      border: none;
+      outline: none;
+      color: #ffffff;
+      padding: 0 12px;
+      font: 13px "Segoe UI", system-ui, sans-serif;
+    }
+
+    #palette-list {
+      max-height: 280px;
+      overflow-y: auto;
+      padding: 4px 0;
+    }
+
+    .pal-item {
+      height: 26px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      color: #cccccc;
+      font-size: 12px;
+    }
+
+    .pal-item:hover,
+    .pal-item.sel {
+      background: #04395e;
+      color: #ffffff;
+    }
+
+    .pal-item .pal-sub {
+      color: #858585;
+      font-size: 11px;
     }
 
     #main {
@@ -381,12 +505,6 @@
       flex: none;
     }
 
-    .row svg.d {
-      width: 14px;
-      height: 14px;
-      color: #519aba;
-    }
-
     .bt {
       border-top: 1px solid var(--bd);
     }
@@ -430,27 +548,69 @@
       display: none;
     }
 
-    /* Search Sidebar */
-    #search-view {
+    /* Sidebar Views */
+    .side-panel {
       display: none;
       flex-direction: column;
       flex: 1;
       min-height: 0;
     }
 
-    #search-view.on {
+    .side-panel.on {
       display: flex;
     }
 
-    #explorer-view {
+    .side-pad {
+      padding: 8px 12px;
       display: flex;
       flex-direction: column;
-      flex: 1;
-      min-height: 0;
+      gap: 10px;
+      overflow-y: auto;
+      font-size: 12px;
+      line-height: 1.45;
     }
 
-    #explorer-view.hide {
-      display: none;
+    .vsc-btn {
+      height: 28px;
+      border: none;
+      border-radius: 3px;
+      background: var(--ac);
+      color: #ffffff;
+      font: 12px "Segoe UI", system-ui, sans-serif;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .vsc-btn:hover {
+      background: #1177bb;
+    }
+
+    .vsc-btn.sec-btn {
+      background: #3a3d41;
+      color: #ffffff;
+    }
+
+    .vsc-btn.sec-btn:hover {
+      background: #45494e;
+    }
+
+    .side-textarea {
+      width: 100%;
+      min-height: 70px;
+      background: #252526;
+      border: 1px solid #3c3c3c;
+      color: #cccccc;
+      padding: 6px 8px;
+      font: 12px Consolas, monospace;
+      resize: vertical;
+      outline: none;
+    }
+
+    .side-textarea:focus {
+      border-color: var(--ac);
     }
 
     #search-box-wrap {
@@ -609,30 +769,6 @@
       height: 12px;
     }
 
-    #stdin-input {
-      width: 150px;
-      height: 20px;
-      background: #252526;
-      border: 1px solid #3c3c3c;
-      border-radius: 3px;
-      color: #cccccc;
-      padding: 0 6px;
-      font: 11px Consolas, monospace;
-      outline: none;
-    }
-
-    #stdin-input:focus {
-      border-color: var(--ac);
-    }
-
-    .term-err {
-      color: #f48771;
-    }
-
-    .term-ok {
-      color: #89d185;
-    }
-
     #crumb {
       display: flex;
       align-items: center;
@@ -687,8 +823,8 @@
       border-top: 1px solid var(--bd);
       display: flex;
       flex-direction: column;
-      min-height: 80px;
-      height: calc((100dvh - 52px) * 0.3);
+      min-height: 90px;
+      height: calc((100dvh - 52px) * 0.32);
     }
 
     #term.hide {
@@ -730,7 +866,7 @@
       margin-left: auto;
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       text-transform: none;
       color: #cccccc;
       font-size: 11px;
@@ -739,6 +875,22 @@
     #term .th .tools svg {
       width: 15px;
       height: 15px;
+    }
+
+    #stdin-input {
+      width: 145px;
+      height: 20px;
+      background: #252526;
+      border: 1px solid #3c3c3c;
+      border-radius: 3px;
+      color: #cccccc;
+      padding: 0 6px;
+      font: 11px Consolas, monospace;
+      outline: none;
+    }
+
+    #stdin-input:focus {
+      border-color: var(--ac);
     }
 
     #btn-term-close,
@@ -756,18 +908,46 @@
     #tb {
       flex: 1;
       padding: 8px 20px;
-      font: 14px/19px Consolas, "Courier New", monospace;
+      font: 13px/19px Consolas, "Courier New", monospace;
       color: #cccccc;
       user-select: text;
-      overflow: auto;
-      white-space: pre-wrap;
+      -webkit-user-select: text;
+      overflow-y: auto;
+      overflow-x: hidden;
       cursor: text;
+    }
+
+    #term-history {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .term-entry {
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .term-cmd-line {
+      color: #9cdcfe;
+    }
+
+    .term-err {
+      color: #f48771;
+    }
+
+    .term-ok {
+      color: #cccccc;
+    }
+
+    .term-dim {
+      color: #858585;
     }
 
     .term-input-line {
       display: flex;
       align-items: center;
-      gap: 0;
+      margin-top: 4px;
     }
 
     #term-cmd {
@@ -776,7 +956,7 @@
       border: none;
       outline: none;
       color: #cccccc;
-      font: 14px/19px Consolas, "Courier New", monospace;
+      font: 13px/19px Consolas, "Courier New", monospace;
       caret-color: #cccccc;
     }
 
@@ -877,20 +1057,20 @@
         </svg>
       </div>
       <div class="menus">
-        <span id="menu-new-file" title="New File (Click + in Explorer)">File</span>
-        <span>Edit</span>
-        <span>Selection</span>
-        <span>View</span>
-        <span>Go</span>
-        <span>Run</span>
-        <span>Terminal</span>
-        <span>Help</span>
+        <span data-menu="file">File</span>
+        <span data-menu="edit">Edit</span>
+        <span data-menu="selection">Selection</span>
+        <span data-menu="view">View</span>
+        <span data-menu="go">Go</span>
+        <span data-menu="run">Run</span>
+        <span data-menu="terminal">Terminal</span>
+        <span data-menu="help">Help</span>
       </div>
       <div class="nav">
         <svg viewBox="0 0 16 16"><path d="M13 8H3M7 4L3 8l4 4" /></svg>
         <svg viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4" /></svg>
       </div>
-      <div id="search">
+      <div id="search" title="Quick Open / Command Palette (Ctrl+Shift+P)">
         <svg viewBox="0 0 16 16">
           <circle cx="6.5" cy="6.5" r="4.5" />
           <path d="M10 10l4 4" />
@@ -899,7 +1079,7 @@
       </div>
       <div class="right">
         <div class="lay">
-          <i title="Customize Layout">
+          <i id="btn-palette" title="Command Palette (Ctrl+Shift+P)">
             <svg viewBox="0 0 16 16">
               <rect x="2" y="2" width="12" height="12" rx="1" />
               <path d="M8 2v12M2 8h6" />
@@ -925,7 +1105,7 @@
           </i>
         </div>
         <i title="Minimize"><svg viewBox="0 0 16 16"><path d="M3 8h10" /></svg></i>
-        <i id="fs" title="Toggle Fullscreen" style="cursor: pointer">
+        <i id="fs" title="Toggle Fullscreen">
           <svg viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10" /></svg>
         </i>
         <i title="Close"><svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13" /></svg></i>
@@ -939,7 +1119,7 @@
             <path d="M4 1.5h5.5L13 5v8.5H4z M9.5 1.5V5H13 M2 4.5v10h8" />
           </svg>
         </i>
-        <i id="act-search" title="Search across workspace">
+        <i id="act-search" title="Search (Ctrl+Shift+F)">
           <svg viewBox="0 0 16 16">
             <circle cx="6.5" cy="6.5" r="4.5" />
             <path d="M10 10l4.5 4.5" />
@@ -953,7 +1133,7 @@
             <path d="M4.5 5.2v5.6M11.5 7.7c0 2.5-7 1.3-7 3.1" />
           </svg>
         </i>
-        <i title="Run and Debug">
+        <i id="act-run" title="Run and Debug">
           <svg viewBox="0 0 16 16">
             <path d="M5 2l7 5-7 5z" />
             <circle cx="3" cy="13" r="1.5" />
@@ -985,7 +1165,7 @@
             <path d="M2 5l6-3 6 3v6l-6 3-6-3zM2 5l6 3 6-3M8 8v6" />
           </svg>
         </i>
-        <i title="AI Assistant (Shift+Enter in Editor)">
+        <i id="act-ai" title="AI Assistant (Shift+Enter)">
           <svg viewBox="0 0 16 16">
             <circle cx="8" cy="9" r="5" />
             <circle cx="6" cy="8.5" r=".8" />
@@ -1018,7 +1198,7 @@
       </div>
 
       <div id="side">
-        <div id="explorer-view">
+        <div id="explorer-view" class="side-panel on">
           <div class="sh">
             <span>Explorer</span>
             <div class="sh-acts">
@@ -1083,12 +1263,16 @@
             <svg viewBox="0 0 16 16"><path d="M6 4l4 4-4 4" /></svg>
             Timeline
           </div>
-          <div id="timeline-list" class="outline-list hide" style="padding: 4px 18px; color: #858585; font-size: 12px">
+          <div
+            id="timeline-list"
+            class="outline-list hide"
+            style="padding: 4px 18px; color: #858585; font-size: 12px"
+          >
             Local edits saved in browser storage
           </div>
         </div>
 
-        <div id="search-view">
+        <div id="search-view" class="side-panel">
           <div class="sh"><span>Search</span></div>
           <div id="search-box-wrap">
             <input
@@ -1100,6 +1284,47 @@
             />
           </div>
           <div id="search-results"></div>
+        </div>
+
+        <div id="run-view" class="side-panel">
+          <div class="sh"><span>Run and Debug</span></div>
+          <div class="side-pad">
+            <button id="btn-side-run" class="vsc-btn">▶ Run Active File (F5)</button>
+            <button id="btn-side-check" class="vsc-btn sec-btn">✓ Check Syntax / Compile</button>
+            <div>
+              <div style="color: #9d9d9d; margin-bottom: 4px">Standard Input (stdin)</div>
+              <textarea
+                id="side-stdin"
+                class="side-textarea"
+                placeholder="Enter input lines for scanf / cin / input()..."
+              ></textarea>
+            </div>
+            <div style="color: #858585; font-size: 11px">
+              Supported: C (<code>.c</code>), C++ (<code>.cpp</code>), Python (<code>.py</code>),
+              Java (<code>.java</code>), JavaScript (<code>.js</code>), TypeScript (<code>.ts</code>),
+              SQL (<code>.sql</code>), Go (<code>.go</code>), Rust (<code>.rs</code>), R (<code>.r</code>),
+              HTML (<code>.html</code>).
+            </div>
+          </div>
+        </div>
+
+        <div id="ai-view" class="side-panel">
+          <div class="sh"><span>AI Assistant</span></div>
+          <div class="side-pad">
+            <div style="color: #cccccc">
+              Type a question or comment inside any editor file and press
+              <b>Shift + Enter</b> to stream code directly below it.
+            </div>
+            <div>
+              <div style="color: #9d9d9d; margin-bottom: 4px">Quick Prompt</div>
+              <textarea
+                id="side-ai-prompt"
+                class="side-textarea"
+                placeholder="e.g. Write a C program to check prime number"
+              ></textarea>
+            </div>
+            <button id="btn-side-ai" class="vsc-btn">✦ Generate into Active File</button>
+          </div>
         </div>
       </div>
 
@@ -1116,11 +1341,12 @@
               </svg>
               Run
             </button>
-            <svg viewBox="0 0 16 16" title="Split Editor Right">
-              <rect x="2" y="2" width="12" height="12" rx="1" />
-              <path d="M8 2v12" />
-            </svg>
-            <span>···</span>
+            <span id="btn-wrap-toggle" class="icon-btn" title="Toggle Word Wrap">
+              <svg viewBox="0 0 16 16">
+                <rect x="2" y="2" width="12" height="12" rx="1" />
+                <path d="M8 2v12" />
+              </svg>
+            </span>
           </div>
         </div>
 
@@ -1157,21 +1383,8 @@
                 <path d="M5 6l2 2-2 2" />
               </svg>
               powershell
-              <svg viewBox="0 0 16 16" title="Warning">
-                <path d="M8 2L1.5 13.5h13zM8 6.5v3.5M8 11.8v.2" />
-              </svg>
-              <svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" /></svg>
-              <svg viewBox="0 0 16 16" style="width: 10px"><path d="M4 6l4 4 4-4" /></svg>
-              <svg viewBox="0 0 16 16">
-                <rect x="2" y="2" width="12" height="12" rx="1" />
-                <path d="M8 2v12" />
-              </svg>
               <svg id="btn-term-clear" viewBox="0 0 16 16" title="Clear Terminal">
                 <path d="M3 4h10M6 4V2h4v2M4.5 4l.7 10h5.6l.7-10" />
-              </svg>
-              <span>···</span>
-              <svg viewBox="0 0 16 16">
-                <path d="M3 6V3h3M13 6V3h-3M3 10v3h3M13 10v3h-3" />
               </svg>
               <svg id="btn-term-close" viewBox="0 0 16 16" title="Close Panel">
                 <path d="M3 3l10 10M13 3L3 13" />
@@ -1201,15 +1414,25 @@
       </span>
       <span id="diag-status" style="cursor: pointer" title="View Problems">⊗ 0 &nbsp;⚠ 0</span>
       <div class="g">
-        <span id="pos">Ln 4, Col 2</span>
+        <span id="pos" style="cursor: pointer" title="Go to Line">Ln 4, Col 2</span>
         <span>Spaces: 4</span>
         <span>UTF-8</span>
         <span>CRLF</span>
-        <span>{ } <strong id="lang" style="font-weight: 400">C</strong></span>
+        <span id="lang-btn" style="cursor: pointer" title="Select Language Mode">
+          { } <strong id="lang" style="font-weight: 400">C</strong>
+        </span>
         <span id="ai">✦ AI generating… (Esc to cancel)</span>
-        <span>Go Live</span>
+        <span id="go-live-btn" style="cursor: pointer" title="Run / Preview">Go Live</span>
         <span>🔔</span>
       </div>
+    </div>
+  </div>
+
+  <div id="menu-popup" class="vsc-menu"></div>
+  <div id="palette-overlay">
+    <div id="palette">
+      <input id="palette-input" type="text" placeholder="Type a file name or > command..." autocomplete="off" />
+      <div id="palette-list"></div>
     </div>
   </div>
 
@@ -1220,7 +1443,7 @@
       const PREV_WS_KEY = "codescribe:workspace:v1";
       const LEGACY_KEY = "codescribe:content";
       const MONACO_BASE = "https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/";
-      const DEFAULT_TODAY_C = '#include <stdio.h>\nint main(){\n    printf("Hello Worlds")\n}';
+      const DEFAULT_TODAY_C = '#include <stdio.h>\nint main(){\n    printf("Hello Worlds");\n    return 0;\n}';
 
       const EXT_MAP = {
         c: { lang: "c", label: "C", icon: "C", color: "#519aba" },
@@ -1240,7 +1463,8 @@
         go: { lang: "go", label: "Go", icon: "GO", color: "#00ADD8" },
         rs: { lang: "rust", label: "Rust", icon: "RS", color: "#dea584" },
         json: { lang: "json", label: "JSON", icon: "{}", color: "#cbcb41" },
-        md: { lang: "markdown", label: "Markdown", icon: "M", color: "#519aba" }
+        md: { lang: "markdown", label: "Markdown", icon: "M", color: "#519aba" },
+        txt: { lang: "plaintext", label: "Plain Text", icon: "T", color: "#cccccc" }
       };
 
       const LANG_PATTERNS = [
@@ -1252,6 +1476,8 @@
         ["sql", /\bsql\b|mysql|postgres|sqlite|query/],
         ["html", /\bhtml\b/],
         ["css", /\bcss\b/],
+        ["go", /\bgolang\b|\bin go\b|\bgo program\b/],
+        ["rust", /\brust\b/],
         ["r", /\br (program|language|code|script)|in r\b/],
         ["c", /\bc (program|code|language)|in c\b|\bc\b program/]
       ];
@@ -1271,23 +1497,18 @@
         rust: "Rust",
         json: "JSON",
         markdown: "Markdown",
-        dockerfile: "Dockerfile",
         plaintext: "Plain Text"
       };
-
-      const PROTECTED_FILES = new Set(["today.c"]);
 
       function createInitialWorkspace() {
         let todayContent = DEFAULT_TODAY_C;
         try {
           const legacy = localStorage.getItem(LEGACY_KEY);
-          if (legacy != null) todayContent = legacy;
+          if (legacy != null && legacy.trim()) todayContent = legacy;
         } catch (_) {}
 
         return {
-          files: {
-            "today.c": todayContent
-          },
+          files: { "today.c": todayContent },
           openTabs: ["today.c"],
           activeFile: "today.c"
         };
@@ -1295,7 +1516,7 @@
 
       function loadWorkspace() {
         try {
-          let raw = localStorage.getItem(WS_KEY);
+          const raw = localStorage.getItem(WS_KEY);
           if (!raw) {
             const prevRaw = localStorage.getItem(PREV_WS_KEY);
             if (!prevRaw) return createInitialWorkspace();
@@ -1303,20 +1524,20 @@
             if (prev && typeof prev.files === "object") {
               delete prev.files[".dockerignore"];
               delete prev.files["Dockerfile"];
-              if (!("today.c" in prev.files)) prev.files["today.c"] = DEFAULT_TODAY_C;
+              if (!Object.keys(prev.files).length) prev.files["today.c"] = DEFAULT_TODAY_C;
               const openTabs = Array.isArray(prev.openTabs)
                 ? prev.openTabs.filter((f) => f in prev.files)
-                : ["today.c"];
+                : Object.keys(prev.files).slice(0, 1);
               const activeFile =
                 prev.activeFile && prev.activeFile in prev.files
                   ? prev.activeFile
-                  : openTabs[0] || "today.c";
+                  : openTabs[0] || Object.keys(prev.files)[0];
               return { files: prev.files, openTabs, activeFile };
             }
             return createInitialWorkspace();
           }
           const parsed = JSON.parse(raw);
-          if (!parsed || typeof parsed.files !== "object") {
+          if (!parsed || typeof parsed.files !== "object" || !Object.keys(parsed.files).length) {
             return createInitialWorkspace();
           }
           return {
@@ -1333,10 +1554,14 @@
       let editor = null;
       const models = new Map();
       let busy = false;
+      let runningCode = false;
       let controller = null;
       let saveTimer = null;
       let flashTimer = null;
       let activeSidebar = "explorer";
+      let wordWrapOn = false;
+      const cmdHistory = [];
+      let cmdHistIdx = -1;
 
       const $ = (id) => document.getElementById(id);
 
@@ -1350,14 +1575,6 @@
       }
 
       function getFileMeta(filename) {
-        if (filename === "Dockerfile" || filename === ".dockerignore") {
-          return {
-            lang: filename === "Dockerfile" ? "dockerfile" : "plaintext",
-            label: filename === "Dockerfile" ? "Dockerfile" : "Ignore",
-            docker: true,
-            color: filename === ".dockerignore" ? "#6d8086" : "#519aba"
-          };
-        }
         const ext = filename.includes(".") ? filename.split(".").pop().toLowerCase() : "";
         return EXT_MAP[ext] || { lang: "plaintext", label: "Plain Text", icon: "·", color: "#cccccc" };
       }
@@ -1381,10 +1598,15 @@
 
       function renderFileIcon(filename) {
         const meta = getFileMeta(filename);
-        if (meta.docker) {
-          return `<svg class="d" viewBox="0 0 16 16" style="color:${meta.color}"><path d="M1 9h14v1c0 3-3 5-6 5s-6-2-6-5zM3 6h2v3H3zM6 6h2v3H6zM9 6h2v3H9z"/></svg>`;
-        }
         return `<span class="ci" style="color:${meta.color}">${meta.icon}</span>`;
+      }
+
+      function escapeHtml(str) {
+        return str
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
       }
 
       function renderExplorer() {
@@ -1412,24 +1634,45 @@
         const fileList = $("file-list");
         fileList.innerHTML = "";
         const sortedNames = Object.keys(ws.files).sort((a, b) => a.localeCompare(b));
+        const canDeleteAny = sortedNames.length > 1;
+
         for (const name of sortedNames) {
           const row = document.createElement("div");
           row.className = "row" + (ws.activeFile === name ? " sel" : "");
           row.style.paddingLeft = "30px";
-          const canDelete = !PROTECTED_FILES.has(name);
           row.innerHTML = `
             ${renderFileIcon(name)}
             <span class="name">${escapeHtml(name)}</span>
             <span class="acts">
+              <i class="act-ren" title="Rename (F2)">
+                <svg viewBox="0 0 16 16"><path d="M11 2l3 3-8.5 8.5H2.5v-3z"/></svg>
+              </i>
               ${
-                canDelete
+                canDeleteAny
                   ? `<i class="act-del" title="Delete File"><svg viewBox="0 0 16 16"><path d="M3 4h10M6 4V2h4v2M4.5 4l.7 10h5.6l.7-10"/></svg></i>`
                   : ""
               }
             </span>
           `;
           row.onclick = () => openFile(name);
-          if (canDelete) {
+          row.ondblclick = () => promptRenameFile(name);
+          row.oncontextmenu = (e) => {
+            e.preventDefault();
+            showContextMenu(e.clientX, e.clientY, [
+              { label: "New File...", action: showNewFilePrompt },
+              { sep: true },
+              { label: "Run File", k: "F5", action: () => { openFile(name); runActiveCode(false); } },
+              { label: "Check Syntax", action: () => { openFile(name); runActiveCode(true); } },
+              { sep: true },
+              { label: "Rename", k: "F2", action: () => promptRenameFile(name) },
+              ...(canDeleteAny ? [{ label: "Delete", action: () => deleteFile(name) }] : [])
+            ]);
+          };
+          row.querySelector(".act-ren").onclick = (e) => {
+            e.stopPropagation();
+            promptRenameFile(name);
+          };
+          if (canDeleteAny) {
             row.querySelector(".act-del").onclick = (e) => {
               e.stopPropagation();
               deleteFile(name);
@@ -1475,7 +1718,7 @@
         $("empty-editor").classList.remove("on");
         const meta = getFileMeta(ws.activeFile);
         const crumbIcon = $("crumb-icon");
-        crumbIcon.textContent = meta.docker ? "D" : meta.icon;
+        crumbIcon.textContent = meta.icon;
         crumbIcon.style.color = meta.color;
         $("crumb-name").textContent = ws.activeFile;
 
@@ -1489,9 +1732,7 @@
 
       function openFile(name) {
         if (!(name in ws.files)) return;
-        if (!ws.openTabs.includes(name)) {
-          ws.openTabs.push(name);
-        }
+        if (!ws.openTabs.includes(name)) ws.openTabs.push(name);
         ws.activeFile = name;
         if (editor) {
           const model = getOrCreateModel(name);
@@ -1511,13 +1752,7 @@
         ws.openTabs.splice(idx, 1);
         if (ws.activeFile === name) {
           ws.activeFile = ws.openTabs[idx] || ws.openTabs[idx - 1] || null;
-          if (editor) {
-            if (ws.activeFile) {
-              editor.setModel(getOrCreateModel(ws.activeFile));
-            } else {
-              editor.setModel(null);
-            }
-          }
+          if (editor) editor.setModel(ws.activeFile ? getOrCreateModel(ws.activeFile) : null);
         }
         renderExplorer();
         renderTabs();
@@ -1529,20 +1764,42 @@
       function createNewFile(rawName) {
         const name = rawName.trim().replace(/[\\/]/g, "");
         if (!name) return;
-        if (!(name in ws.files)) {
-          ws.files[name] = "";
-        }
+        if (!(name in ws.files)) ws.files[name] = "";
         openFile(name);
       }
 
+      function renameFile(oldName, rawNewName) {
+        const newName = rawNewName.trim().replace(/[\\/]/g, "");
+        if (!newName || newName === oldName || !(oldName in ws.files) || newName in ws.files) return;
+        const content = models.has(oldName) ? models.get(oldName).getValue() : ws.files[oldName];
+        if (models.has(oldName)) {
+          models.get(oldName).dispose();
+          models.delete(oldName);
+        }
+        delete ws.files[oldName];
+        ws.files[newName] = content;
+        ws.openTabs = ws.openTabs.map((t) => (t === oldName ? newName : t));
+        if (ws.activeFile === oldName) ws.activeFile = newName;
+        openFile(newName);
+      }
+
+      function promptRenameFile(name) {
+        const next = prompt("Rename file:", name);
+        if (next != null) renameFile(name, next);
+      }
+
       function deleteFile(name) {
-        if (PROTECTED_FILES.has(name) || !(name in ws.files)) return;
+        if (!(name in ws.files) || Object.keys(ws.files).length <= 1) return;
         if (models.has(name)) {
           models.get(name).dispose();
           models.delete(name);
         }
         delete ws.files[name];
         closeTab(name);
+        if (!ws.activeFile) {
+          const first = Object.keys(ws.files)[0];
+          if (first) openFile(first);
+        }
         renderExplorer();
         saveWorkspace();
       }
@@ -1564,21 +1821,13 @@
         $("new-file-input").value = "";
       }
 
-      function escapeHtml(str) {
-        return str
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;");
-      }
-
       function flashStatus(text) {
         const el = $("ai");
         el.textContent = text;
         el.className = "on";
         clearTimeout(flashTimer);
         flashTimer = setTimeout(() => {
-          if (!busy) el.className = "";
+          if (!busy && !runningCode) el.className = "";
         }, 4000);
       }
 
@@ -1595,10 +1844,7 @@
         const selection = editor.getSelection();
 
         if (!selection.isEmpty()) {
-          return {
-            text: model.getValueInRange(selection),
-            endLine: selection.endLineNumber
-          };
+          return { text: model.getValueInRange(selection), endLine: selection.endLineNumber };
         }
 
         let line = editor.getPosition().lineNumber;
@@ -1609,7 +1855,6 @@
           while (k > 1 && !model.getLineContent(k).trim()) k--;
           line = k;
         }
-
         if (!model.getLineContent(line).trim()) return null;
 
         let startLine = line;
@@ -1628,7 +1873,7 @@
         };
       }
 
-      async function generate() {
+      async function generate(overridePrompt = null) {
         if (busy) {
           flashStatus("✦ AI is already generating…");
           return;
@@ -1638,7 +1883,10 @@
           return;
         }
 
-        const q = extractQuestion();
+        const q = overridePrompt
+          ? { text: overridePrompt, endLine: editor.getModel().getLineCount() }
+          : extractQuestion();
+
         if (!q || !q.text.trim()) {
           flashStatus("✦ Type a question first");
           return;
@@ -1775,6 +2023,136 @@
         editor.focus();
       }
 
+      function createTermEntry(cmd) {
+        const hist = $("term-history");
+        const block = document.createElement("div");
+        block.className = "term-entry";
+        const header = document.createElement("div");
+        header.className = "term-cmd-line";
+        header.textContent = `PS D:\\New folder (3)> ${cmd}`;
+        const outEl = document.createElement("div");
+        block.appendChild(header);
+        block.appendChild(outEl);
+        hist.appendChild(block);
+        $("tb").scrollTop = $("tb").scrollHeight;
+        return outEl;
+      }
+
+      function appendTermOutput(cmd, output, isError = false) {
+        const outEl = createTermEntry(cmd);
+        if (output) {
+          outEl.className = isError ? "term-err" : "term-ok";
+          outEl.textContent = output;
+        }
+        $("tb").scrollTop = $("tb").scrollHeight;
+      }
+
+      function parseCompilerMarkers(model, errText) {
+        if (!errText || !window.monaco) return [];
+        const markers = [];
+        const lines = errText.split(/\r?\n/);
+        const maxLine = model.getLineCount();
+
+        for (const line of lines) {
+          const m =
+            line.match(/(?:prog\.[^:]+|Main\.java|[^:\s]+):(\d+):(?:(\d+):)?\s*(error|warning|fatal error):\s*(.+)/i) ||
+            line.match(/File\s+"[^"]+",\s+line\s+(\d+)/i) ||
+            line.match(/line\s+(\d+)/i);
+
+          if (!m) continue;
+          const lineNum = Math.min(Math.max(1, Number(m[1]) || 1), maxLine);
+          const colNum = Number(m[2]) || 1;
+          const isWarn = m[3] && /warning/i.test(m[3]);
+          const msg = (m[4] || line).trim();
+
+          markers.push({
+            severity: isWarn ? monaco.MarkerSeverity.Warning : monaco.MarkerSeverity.Error,
+            message: msg,
+            startLineNumber: lineNum,
+            startColumn: colNum,
+            endLineNumber: lineNum,
+            endColumn: model.getLineMaxColumn(lineNum)
+          });
+        }
+        return markers;
+      }
+
+      async function runActiveCode(checkOnly = false) {
+        if (runningCode) return;
+        if (!editor || !editor.getModel() || !ws.activeFile) {
+          flashStatus("✦ Open a file first");
+          return;
+        }
+
+        const model = editor.getModel();
+        const code = model.getValue();
+        const langId = model.getLanguageId();
+        const filename = ws.activeFile;
+        const stdin =
+          ($("stdin-input") && $("stdin-input").value) ||
+          ($("side-stdin") && $("side-stdin").value) ||
+          "";
+
+        if (!code.trim()) {
+          flashStatus("✦ File is empty");
+          return;
+        }
+
+        if ($("term").classList.contains("hide")) toggleTerm();
+        switchPanelTab("terminal");
+
+        if (langId === "html") {
+          const blob = new Blob([code], { type: "text/html" });
+          const url = URL.createObjectURL(blob);
+          window.open(url, "_blank", "noopener");
+          appendTermOutput(`preview ${filename}`, "Opened HTML preview in a new tab.");
+          return;
+        }
+
+        runningCode = true;
+        monaco.editor.setModelMarkers(model, "compiler", []);
+        flashStatus(checkOnly ? `✦ Checking ${filename}…` : `✦ Running ${filename}…`);
+
+        const outEl = createTermEntry(`${checkOnly ? "check" : "run"} ${filename}`);
+        outEl.className = "term-dim";
+        outEl.textContent = checkOnly ? "Checking syntax..." : "Compiling & running...";
+
+        try {
+          const res = await fetch("/api/run", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ code, language: langId, stdin, filename })
+          });
+
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || `Run failed (${res.status})`);
+
+          const combinedErr = [data.compilerError, data.stderr].filter(Boolean).join("\n").trim();
+          const markers = parseCompilerMarkers(model, combinedErr);
+          monaco.editor.setModelMarkers(model, "compiler", markers);
+
+          if (data.ok) {
+            outEl.className = "term-ok";
+            outEl.textContent = checkOnly
+              ? data.compilerOutput || `✓ No syntax or compile errors (${data.compiler}).`
+              : [data.compilerOutput, data.stdout].filter(Boolean).join("\n") ||
+                `(Program finished with exit code 0 — no output)`;
+            flashStatus(checkOnly ? "✓ Check passed" : "✓ Run finished");
+          } else {
+            outEl.className = "term-err";
+            outEl.textContent = combinedErr || "Execution failed.";
+            flashStatus("⊗ Build / runtime error");
+          }
+        } catch (err) {
+          outEl.className = "term-err";
+          outEl.textContent = err?.message || "Failed to run";
+          flashStatus("⊗ " + (err?.message || "Run error"));
+        } finally {
+          runningCode = false;
+          $("tb").scrollTop = $("tb").scrollHeight;
+        }
+      }
+
       function updateDiagnostics() {
         if (!window.monaco) return;
         const markers = monaco.editor.getModelMarkers({});
@@ -1820,7 +2198,7 @@
         if (list.classList.contains("hide") || !editor || !editor.getModel()) return;
         const lines = editor.getModel().getLinesContent();
         list.innerHTML = "";
-        const symRegex = /^\s*(?:def|function|class|int|void|double|float|char|bool|public|private|async\s+function)\s+([A-Za-z_]\w*)\s*[({:]/;
+        const symRegex = /^\s*(?:def|function|class|func|fn|int|void|double|float|char|bool|public|private|async\s+function)\s+([A-Za-z_]\w*)\s*[({:]/;
         let count = 0;
 
         lines.forEach((line, idx) => {
@@ -1902,123 +2280,12 @@
         }
       }
 
-      function appendTermOutput(cmd, output, isError = false) {
-        const hist = $("term-history");
-        const block = document.createElement("div");
-        const header = document.createElement("div");
-        header.textContent = `PS D:\\New folder (3)> ${cmd}`;
-        block.appendChild(header);
-        if (output) {
-          const outEl = document.createElement("div");
-          if (isError) outEl.className = "term-err";
-          outEl.textContent = output;
-          block.appendChild(outEl);
-        }
-        hist.appendChild(block);
-        $("tb").scrollTop = $("tb").scrollHeight;
-      }
-
-      function parseCompilerMarkers(model, errText) {
-        if (!errText || !window.monaco) return [];
-        const markers = [];
-        const lines = errText.split(/\r?\n/);
-        const maxLine = model.getLineCount();
-
-        for (const line of lines) {
-          let m =
-            line.match(/(?:prog\.[^:]+|Main\.java|[^:\s]+):(\d+):(?:(\d+):)?\s*(error|warning|fatal error):\s*(.+)/i) ||
-            line.match(/File\s+"[^"]+",\s+line\s+(\d+)/i) ||
-            line.match(/line\s+(\d+)/i);
-
-          if (!m) continue;
-          const lineNum = Math.min(Math.max(1, Number(m[1]) || 1), maxLine);
-          const colNum = Number(m[2]) || 1;
-          const isWarn = m[3] && /warning/i.test(m[3]);
-          const msg = (m[4] || line).trim();
-
-          markers.push({
-            severity: isWarn ? monaco.MarkerSeverity.Warning : monaco.MarkerSeverity.Error,
-            message: msg,
-            startLineNumber: lineNum,
-            startColumn: colNum,
-            endLineNumber: lineNum,
-            endColumn: model.getLineMaxColumn(lineNum)
-          });
-        }
-        return markers;
-      }
-
-      let runningCode = false;
-      async function runActiveCode(checkOnly = false) {
-        if (runningCode) return;
-        if (!editor || !editor.getModel() || !ws.activeFile) {
-          flashStatus("✦ Open a file first");
-          return;
-        }
-
-        const model = editor.getModel();
-        const code = model.getValue();
-        const langId = model.getLanguageId();
-        const filename = ws.activeFile;
-        const stdin = ($("stdin-input") && $("stdin-input").value) || "";
-
-        if (!code.trim()) {
-          flashStatus("✦ File is empty");
-          return;
-        }
-
-        if ($("term").classList.contains("hide")) toggleTerm();
-        switchPanelTab("terminal");
-
-        if (langId === "html") {
-          const blob = new Blob([code], { type: "text/html" });
-          const url = URL.createObjectURL(blob);
-          window.open(url, "_blank", "noopener");
-          appendTermOutput(`preview ${filename}`, "Opened HTML preview in a new tab.");
-          return;
-        }
-
-        runningCode = true;
-        monaco.editor.setModelMarkers(model, "compiler", []);
-        flashStatus(checkOnly ? `✦ Checking ${filename}…` : `✦ Compiling & running ${filename}…`);
-
-        try {
-          const res = await fetch("/api/run", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ code, language: langId, stdin, filename })
-          });
-
-          const data = await res.json();
-          if (!res.ok) {
-            throw new Error(data.error || `Run failed (${res.status})`);
-          }
-
-          const combinedErr = [data.compilerError, data.stderr].filter(Boolean).join("\n").trim();
-          const markers = parseCompilerMarkers(model, combinedErr);
-          monaco.editor.setModelMarkers(model, "compiler", markers);
-
-          const cmdLabel = `${checkOnly ? "check" : "run"} ${filename} (${data.compiler})`;
-          if (data.ok) {
-            const out = checkOnly
-              ? data.compilerOutput || "✓ No syntax or compile errors."
-              : [data.compilerOutput, data.stdout].filter(Boolean).join("\n") || "(Program finished with no output)";
-            appendTermOutput(cmdLabel, out, false);
-            flashStatus(checkOnly ? "✓ Check passed" : "✓ Run finished");
-          } else {
-            appendTermOutput(cmdLabel, combinedErr || "Execution failed.", true);
-            flashStatus("⊗ Build / runtime error");
-          }
-        } catch (err) {
-          appendTermOutput(`${checkOnly ? "check" : "run"} ${filename}`, err?.message || "Failed to run", true);
-          flashStatus("⊗ " + (err?.message || "Run error"));
-        } finally {
-          runningCode = false;
-        }
-      }
-
       function handleTermCommand(raw) {
         const cmd = raw.trim();
+        if (cmd) {
+          cmdHistory.unshift(cmd);
+          cmdHistIdx = -1;
+        }
         if (!cmd) {
           appendTermOutput("", "");
           return;
@@ -2031,39 +2298,7 @@
           $("term-history").innerHTML = "";
           return;
         }
-        if (op === "ls" || op === "dir") {
-          appendTermOutput(cmd, Object.keys(ws.files).sort().join("    "));
-          return;
-        }
-        if (op === "pwd") {
-          appendTermOutput(cmd, "D:\\New folder (3)");
-          return;
-        }
-        if (op === "cat" || op === "type") {
-          if (!arg || !(arg in ws.files)) {
-            appendTermOutput(cmd, `File not found: ${arg}`);
-          } else {
-            appendTermOutput(cmd, ws.files[arg]);
-          }
-          return;
-        }
-        if (op === "touch" && arg) {
-          createNewFile(arg);
-          appendTermOutput(cmd, `Created ${arg}`);
-          return;
-        }
-        if (op === "rm" && arg) {
-          if (PROTECTED_FILES.has(arg)) {
-            appendTermOutput(cmd, `Protected default file: ${arg}`);
-          } else if (arg in ws.files) {
-            deleteFile(arg);
-            appendTermOutput(cmd, `Removed ${arg}`);
-          } else {
-            appendTermOutput(cmd, `File not found: ${arg}`);
-          }
-          return;
-        }
-        if (op === "run") {
+        if (op === "run" || op === "gcc" || op === "g++" || op === "python" || op === "python3" || op === "node" || op === "java") {
           if (arg && arg in ws.files) openFile(arg);
           runActiveCode(false);
           return;
@@ -2073,22 +2308,62 @@
           runActiveCode(true);
           return;
         }
+        if (op === "ls" || op === "dir") {
+          appendTermOutput(cmd, Object.keys(ws.files).sort().join("    "));
+          return;
+        }
+        if (op === "pwd") {
+          appendTermOutput(cmd, "D:\\New folder (3)");
+          return;
+        }
+        if (op === "cat" || op === "type") {
+          if (!arg || !(arg in ws.files)) appendTermOutput(cmd, `File not found: ${arg}`, true);
+          else appendTermOutput(cmd, ws.files[arg]);
+          return;
+        }
+        if (op === "touch" && arg) {
+          createNewFile(arg);
+          appendTermOutput(cmd, `Created ${arg}`);
+          return;
+        }
+        if (op === "mv" && parts.length >= 3) {
+          renameFile(parts[1], parts[2]);
+          appendTermOutput(cmd, `Renamed ${parts[1]} -> ${parts[2]}`);
+          return;
+        }
+        if (op === "rm" && arg) {
+          if (Object.keys(ws.files).length <= 1) {
+            appendTermOutput(cmd, "Cannot delete the last remaining file.", true);
+          } else if (arg in ws.files) {
+            deleteFile(arg);
+            appendTermOutput(cmd, `Removed ${arg}`);
+          } else {
+            appendTermOutput(cmd, `File not found: ${arg}`, true);
+          }
+          return;
+        }
         if (op === "help") {
           appendTermOutput(
             cmd,
-            "Available commands: run [file], check [file], ls, dir, cat <file>, touch <file>, rm <file>, pwd, clear, cls"
+            "Commands: run [file], check [file], gcc/python/node/java [file], ls, dir, cat <file>, touch <file>, mv <old> <new>, rm <file>, pwd, clear, cls"
           );
           return;
         }
-        appendTermOutput(cmd, `Command '${cmd}' is a shell placeholder. Type 'help' for built-in commands.`);
+        appendTermOutput(cmd, `Unknown command '${cmd}'. Type 'help' or 'run' to compile & execute.`);
       }
 
       function switchSidebar(mode) {
         activeSidebar = mode;
-        $("explorer-view").classList.toggle("hide", mode !== "explorer");
+        $("explorer-view").classList.toggle("on", mode === "explorer");
         $("search-view").classList.toggle("on", mode === "search");
+        $("run-view").classList.toggle("on", mode === "run");
+        $("ai-view").classList.toggle("on", mode === "ai");
+
         $("act-explorer").classList.toggle("on", mode === "explorer");
         $("act-search").classList.toggle("on", mode === "search");
+        $("act-run").classList.toggle("on", mode === "run");
+        $("act-ai").classList.toggle("on", mode === "ai");
+
         if (mode === "search") $("ws-search-input").focus();
       }
 
@@ -2096,14 +2371,216 @@
         const hidden = $("side").classList.toggle("hide");
         $("act-explorer").classList.toggle("on", !hidden && activeSidebar === "explorer");
         $("act-search").classList.toggle("on", !hidden && activeSidebar === "search");
+        $("act-run").classList.toggle("on", !hidden && activeSidebar === "run");
+        $("act-ai").classList.toggle("on", !hidden && activeSidebar === "ai");
       }
 
       function toggleTerm() {
         $("term").classList.toggle("hide");
       }
 
-      require.config({ paths: { vs: MONACO_BASE + "vs" } });
+      function toggleWordWrap() {
+        wordWrapOn = !wordWrapOn;
+        if (editor) editor.updateOptions({ wordWrap: wordWrapOn ? "on" : "off" });
+        flashStatus("Word Wrap: " + (wordWrapOn ? "On" : "Off"));
+      }
 
+      function downloadActiveFile() {
+        if (!ws.activeFile || !editor || !editor.getModel()) return;
+        const blob = new Blob([editor.getModel().getValue()], { type: "text/plain;charset=utf-8" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = ws.activeFile;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      }
+
+      /* Context & Top Menus */
+      function hideMenus() {
+        $("menu-popup").classList.remove("on");
+        document.querySelectorAll("#title .menus span").forEach((s) => s.classList.remove("open"));
+      }
+
+      function showContextMenu(x, y, items) {
+        const popup = $("menu-popup");
+        popup.innerHTML = "";
+        for (const it of items) {
+          if (it.sep) {
+            const sep = document.createElement("div");
+            sep.className = "vsc-menu-sep";
+            popup.appendChild(sep);
+            continue;
+          }
+          const el = document.createElement("div");
+          el.className = "vsc-menu-item";
+          el.innerHTML = `<span>${escapeHtml(it.label)}</span>${it.k ? `<span class="k">${escapeHtml(it.k)}</span>` : ""}`;
+          el.onclick = (e) => {
+            e.stopPropagation();
+            hideMenus();
+            it.action();
+          };
+          popup.appendChild(el);
+        }
+        popup.style.left = Math.min(x, window.innerWidth - 220) + "px";
+        popup.style.top = Math.min(y, window.innerHeight - 240) + "px";
+        popup.classList.add("on");
+      }
+
+      const TOP_MENUS = {
+        file: [
+          { label: "New File...", k: "Click +", action: showNewFilePrompt },
+          { label: "Save", k: "Ctrl+S", action: () => { saveWorkspace(); flashStatus("Saved locally"); } },
+          { label: "Download Active File", action: downloadActiveFile },
+          { sep: true },
+          { label: "Close Editor", k: "Ctrl+W", action: () => ws.activeFile && closeTab(ws.activeFile) }
+        ],
+        edit: [
+          { label: "Undo", k: "Ctrl+Z", action: () => editor && editor.trigger("menu", "undo", null) },
+          { label: "Redo", k: "Ctrl+Y", action: () => editor && editor.trigger("menu", "redo", null) },
+          { sep: true },
+          { label: "Find", k: "Ctrl+F", action: () => editor && editor.getAction("actions.find").run() },
+          { label: "Replace", k: "Ctrl+H", action: () => editor && editor.getAction("editor.action.startFindReplaceAction").run() }
+        ],
+        selection: [
+          { label: "Select All", k: "Ctrl+A", action: () => editor && editor.setSelection(editor.getModel().getFullModelRange()) },
+          { label: "Copy Line Down", k: "Shift+Alt+Down", action: () => editor && editor.getAction("editor.action.copyLinesDownAction").run() }
+        ],
+        view: [
+          { label: "Command Palette...", k: "Ctrl+Shift+P", action: () => openPalette(">") },
+          { sep: true },
+          { label: "Explorer", k: "Ctrl+B", action: () => { if ($("side").classList.contains("hide")) toggleSide(); switchSidebar("explorer"); } },
+          { label: "Search", k: "Ctrl+Shift+F", action: () => { if ($("side").classList.contains("hide")) toggleSide(); switchSidebar("search"); } },
+          { label: "Run and Debug", action: () => { if ($("side").classList.contains("hide")) toggleSide(); switchSidebar("run"); } },
+          { label: "Terminal", k: "Ctrl+`", action: toggleTerm },
+          { label: "Problems", action: () => { if ($("term").classList.contains("hide")) toggleTerm(); switchPanelTab("problems"); } },
+          { sep: true },
+          { label: "Toggle Word Wrap", action: toggleWordWrap }
+        ],
+        go: [
+          { label: "Go to File...", k: "Ctrl+P", action: () => openPalette("") },
+          { label: "Go to Line/Column...", k: "Ctrl+G", action: () => editor && editor.getAction("editor.action.gotoLine").run() }
+        ],
+        run: [
+          { label: "Run Active File", k: "F5", action: () => runActiveCode(false) },
+          { label: "Check Syntax / Compile", action: () => runActiveCode(true) },
+          { sep: true },
+          { label: "AI Generate Solution", k: "Shift+Enter", action: () => generate() }
+        ],
+        terminal: [
+          { label: "Focus Terminal", action: () => { if ($("term").classList.contains("hide")) toggleTerm(); switchPanelTab("terminal"); $("term-cmd").focus(); } },
+          { label: "Run Active File in Terminal", action: () => runActiveCode(false) },
+          { label: "Clear Terminal", action: () => ($("term-history").innerHTML = "") }
+        ],
+        help: [
+          { label: "AI Assistant Guide", action: () => { if ($("side").classList.contains("hide")) toggleSide(); switchSidebar("ai"); } },
+          { label: "Command Palette", k: "F1", action: () => openPalette(">") }
+        ]
+      };
+
+      document.querySelectorAll("#title .menus span").forEach((sp) => {
+        sp.onclick = (e) => {
+          e.stopPropagation();
+          const wasOpen = sp.classList.contains("open");
+          hideMenus();
+          if (wasOpen) return;
+          sp.classList.add("open");
+          const rect = sp.getBoundingClientRect();
+          showContextMenu(rect.left, rect.bottom, TOP_MENUS[sp.dataset.menu] || []);
+        };
+      });
+
+      document.addEventListener("click", hideMenus);
+
+      /* Command Palette / Quick Open */
+      let paletteItems = [];
+      let paletteIdx = 0;
+
+      function getCommandsList() {
+        return [
+          { label: "File: New File", sub: "Create file in workspace", action: showNewFilePrompt },
+          { label: "Run: Compile & Run Active File", sub: "F5", action: () => runActiveCode(false) },
+          { label: "Run: Check Syntax / Compile", sub: "Validate errors", action: () => runActiveCode(true) },
+          { label: "AI: Generate Code Below Question", sub: "Shift+Enter", action: () => generate() },
+          { label: "View: Toggle Primary Side Bar", sub: "Ctrl+B", action: toggleSide },
+          { label: "View: Toggle Terminal Panel", sub: "Ctrl+`", action: toggleTerm },
+          { label: "View: Toggle Word Wrap", sub: "Editor", action: toggleWordWrap },
+          { label: "View: Show Problems", sub: "Diagnostics", action: () => { if ($("term").classList.contains("hide")) toggleTerm(); switchPanelTab("problems"); } },
+          ...Object.keys(LANG_NAMES).map((id) => ({
+            label: `Language: Change Mode to ${LANG_NAMES[id]}`,
+            sub: id,
+            action: () => {
+              if (editor && editor.getModel()) {
+                monaco.editor.setModelLanguage(editor.getModel(), id);
+                $("lang").textContent = LANG_NAMES[id];
+              }
+            }
+          }))
+        ];
+      }
+
+      function renderPalette() {
+        const q = $("palette-input").value.trim();
+        const list = $("palette-list");
+        list.innerHTML = "";
+        if (q.startsWith(">")) {
+          const term = q.slice(1).trim().toLowerCase();
+          paletteItems = getCommandsList().filter((c) => c.label.toLowerCase().includes(term));
+        } else {
+          const term = q.toLowerCase();
+          paletteItems = Object.keys(ws.files)
+            .filter((f) => f.toLowerCase().includes(term))
+            .map((f) => ({ label: f, sub: "Open file", action: () => openFile(f) }));
+        }
+        paletteIdx = 0;
+        paletteItems.slice(0, 20).forEach((it, idx) => {
+          const row = document.createElement("div");
+          row.className = "pal-item" + (idx === 0 ? " sel" : "");
+          row.innerHTML = `<span>${escapeHtml(it.label)}</span><span class="pal-sub">${escapeHtml(it.sub || "")}</span>`;
+          row.onclick = () => {
+            closePalette();
+            it.action();
+          };
+          list.appendChild(row);
+        });
+      }
+
+      function openPalette(prefix = "") {
+        $("palette-overlay").classList.add("on");
+        $("palette-input").value = prefix;
+        renderPalette();
+        $("palette-input").focus();
+      }
+
+      function closePalette() {
+        $("palette-overlay").classList.remove("on");
+      }
+
+      $("palette-overlay").onclick = (e) => {
+        if (e.target === $("palette-overlay")) closePalette();
+      };
+      $("palette-input").addEventListener("input", renderPalette);
+      $("palette-input").addEventListener("keydown", (e) => {
+        const rows = $("palette-list").querySelectorAll(".pal-item");
+        if (e.key === "Escape") {
+          closePalette();
+        } else if (e.key === "ArrowDown" && rows.length) {
+          e.preventDefault();
+          paletteIdx = (paletteIdx + 1) % rows.length;
+          rows.forEach((r, i) => r.classList.toggle("sel", i === paletteIdx));
+        } else if (e.key === "ArrowUp" && rows.length) {
+          e.preventDefault();
+          paletteIdx = (paletteIdx - 1 + rows.length) % rows.length;
+          rows.forEach((r, i) => r.classList.toggle("sel", i === paletteIdx));
+        } else if (e.key === "Enter" && paletteItems[paletteIdx]) {
+          e.preventDefault();
+          const act = paletteItems[paletteIdx].action;
+          closePalette();
+          act();
+        }
+      });
+
+      /* Monaco Setup */
+      require.config({ paths: { vs: MONACO_BASE + "vs" } });
       window.MonacoEnvironment = {
         getWorkerUrl: function () {
           return (
@@ -2166,7 +2643,7 @@
         }
         editor.focus();
 
-        editor.addCommand(monaco.KeyMod.Shift | monaco.KeyCode.Enter, generate);
+        editor.addCommand(monaco.KeyMod.Shift | monaco.KeyCode.Enter, () => generate());
         editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
           saveWorkspace();
           flashStatus("Saved locally");
@@ -2174,6 +2651,8 @@
         editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyB, toggleSide);
         editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Backquote, toggleTerm);
         editor.addCommand(monaco.KeyCode.F5, () => runActiveCode(false));
+        editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyP, () => openPalette(">"));
+        editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyP, () => openPalette(""));
 
         editor.onKeyDown((e) => {
           if (e.keyCode === monaco.KeyCode.Escape && busy && controller) {
@@ -2203,6 +2682,19 @@
           e.preventDefault();
           toggleTerm();
         }
+        if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "p") {
+          e.preventDefault();
+          openPalette(">");
+        }
+        if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "f") {
+          e.preventDefault();
+          if ($("side").classList.contains("hide")) toggleSide();
+          switchSidebar("search");
+        }
+        if (e.key === "F5") {
+          e.preventDefault();
+          runActiveCode(false);
+        }
       });
 
       $("act-explorer").onclick = () => {
@@ -2215,13 +2707,32 @@
         else if (activeSidebar === "search") toggleSide();
         switchSidebar("search");
       };
+      $("act-run").onclick = () => {
+        if ($("side").classList.contains("hide")) toggleSide();
+        else if (activeSidebar === "run") toggleSide();
+        switchSidebar("run");
+      };
+      $("act-ai").onclick = () => {
+        if ($("side").classList.contains("hide")) toggleSide();
+        else if (activeSidebar === "ai") toggleSide();
+        switchSidebar("ai");
+      };
 
+      $("search").onclick = () => openPalette("");
+      $("btn-palette").onclick = () => openPalette(">");
       $("btn-side").onclick = toggleSide;
       $("btn-term").onclick = toggleTerm;
       $("btn-term-close").onclick = toggleTerm;
       $("btn-term-clear").onclick = () => ($("term-history").innerHTML = "");
       $("btn-run-code").onclick = () => runActiveCode(false);
       $("btn-check-code").onclick = () => runActiveCode(true);
+      $("btn-side-run").onclick = () => runActiveCode(false);
+      $("btn-side-check").onclick = () => runActiveCode(true);
+      $("btn-side-ai").onclick = () => {
+        const p = $("side-ai-prompt").value.trim();
+        if (p) generate(p);
+      };
+      $("btn-wrap-toggle").onclick = toggleWordWrap;
 
       $("btn-new-file").onclick = showNewFilePrompt;
       $("btn-ws-new-file").onclick = (e) => {
@@ -2232,7 +2743,6 @@
         e.stopPropagation();
         showNewFilePrompt();
       };
-      $("menu-new-file").onclick = showNewFilePrompt;
 
       $("new-file-input").addEventListener("keydown", (e) => {
         if (e.key === "Enter") {
@@ -2263,6 +2773,9 @@
         if ($("term").classList.contains("hide")) toggleTerm();
         switchPanelTab("problems");
       };
+      $("pos").onclick = () => editor && editor.getAction("editor.action.gotoLine").run();
+      $("lang-btn").onclick = () => openPalette(">Language: ");
+      $("go-live-btn").onclick = () => runActiveCode(false);
 
       $("tb").onclick = () => $("term-cmd").focus();
       $("term-cmd").addEventListener("keydown", (e) => {
@@ -2270,6 +2783,14 @@
           const val = e.target.value;
           e.target.value = "";
           handleTermCommand(val);
+        } else if (e.key === "ArrowUp" && cmdHistory.length) {
+          e.preventDefault();
+          cmdHistIdx = Math.min(cmdHistIdx + 1, cmdHistory.length - 1);
+          e.target.value = cmdHistory[cmdHistIdx];
+        } else if (e.key === "ArrowDown") {
+          e.preventDefault();
+          cmdHistIdx = Math.max(cmdHistIdx - 1, -1);
+          e.target.value = cmdHistIdx === -1 ? "" : cmdHistory[cmdHistIdx];
         }
       });
 

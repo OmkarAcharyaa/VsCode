@@ -1,6 +1,8 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
+import { spawn } from "node:child_process";
 
 const ROOT_DIR = process.cwd();
 const PUBLIC_DIR = path.join(ROOT_DIR, "public");
@@ -284,6 +286,72 @@ const WANDBOX_COMPILERS = {
   r: "r-4.4.1"
 };
 
+function runLocalProcess(cmd, args, stdin, timeoutMs = 10_000) {
+  return new Promise((resolve) => {
+    const child = spawn(cmd, args, { stdio: ["pipe", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    let settled = false;
+
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        child.kill();
+        resolve({ ok: false, status: "1", stdout, stderr: stderr + "\nExecution timed out (10s)." });
+      }
+    }, timeoutMs);
+
+    child.stdout.on("data", (d) => {
+      if (stdout.length < 64_000) stdout += d.toString();
+    });
+    child.stderr.on("data", (d) => {
+      if (stderr.length < 64_000) stderr += d.toString();
+    });
+    child.on("error", (err) => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        resolve(null);
+      }
+    });
+    child.on("close", (code) => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        resolve({ ok: code === 0, status: String(code ?? 1), stdout, stderr });
+      }
+    });
+
+    if (stdin) child.stdin.write(stdin);
+    child.stdin.end();
+  });
+}
+
+async function tryLocalRun(language, code, stdin) {
+  if (language !== "javascript" && language !== "python") return null;
+  const ext = language === "javascript" ? ".mjs" : ".py";
+  const tmpFile = path.join(os.tmpdir(), `codescribe_${Date.now()}_${Math.random().toString(36).slice(2)}${ext}`);
+  try {
+    fs.writeFileSync(tmpFile, code, "utf8");
+    const cmd = language === "javascript" ? process.execPath : "python";
+    const res = await runLocalProcess(cmd, [tmpFile], stdin);
+    if (!res) return null;
+    return {
+      ok: res.ok,
+      status: res.status,
+      compiler: language === "javascript" ? `local-node-${process.version}` : "local-python",
+      stdout: res.stdout,
+      stderr: res.stderr,
+      compilerOutput: "",
+      compilerError: ""
+    };
+  } finally {
+    try {
+      fs.unlinkSync(tmpFile);
+    } catch {}
+  }
+}
+
 async function handleRun(req, res) {
   const clientIp = req.socket.remoteAddress || "unknown";
   if (isRateLimited(clientIp)) {
@@ -313,6 +381,12 @@ async function handleRun(req, res) {
     sendJson(res, 400, {
       error: `Execution not supported for '${language}'. Supported: ${Object.keys(WANDBOX_COMPILERS).join(", ")}`
     });
+    return;
+  }
+
+  const localResult = await tryLocalRun(language, code, stdin);
+  if (localResult) {
+    sendJson(res, 200, localResult);
     return;
   }
 
