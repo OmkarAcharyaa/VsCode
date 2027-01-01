@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>CodeScribe – Independent AI Code Editor</title>
+  <title>OmiCode – AI Code Editor</title>
   <meta
     name="description"
-    content="CodeScribe is an independent VS Code-style dark code editor in the browser built on Monaco with multi-file Explorer, multi-language compiler/runner, live diagnostics, and inline AI code streaming. Not an official Microsoft product."
+    content="OmiCode is a fast, VS Code-style dark code editor in the browser built on Monaco with multi-file Explorer, multi-language compiler/runner, live diagnostics, and inline AI code streaming."
   />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <style>
@@ -1051,7 +1051,7 @@
 <body>
   <div id="app">
     <div id="title" class="bar">
-      <div class="logo" title="CodeScribe – Independent AI Code Editor (Not a Microsoft product)">
+      <div class="logo" title="OmiCode – AI Code Editor">
         <svg viewBox="0 0 16 16" style="stroke-width: 1.6">
           <path d="M11.5 2L5.5 8l6 6V2zM5.5 8L2.5 5.5M5.5 8l-3 2.5" />
         </svg>
@@ -1075,7 +1075,7 @@
           <circle cx="6.5" cy="6.5" r="4.5" />
           <path d="M10 10l4 4" />
         </svg>
-        Untitled (Workspace) [Administrator]
+        Untitled (Workspace) – OmiCode
       </div>
       <div class="right">
         <div class="lay">
@@ -1302,7 +1302,9 @@
             <div style="color: #858585; font-size: 11px">
               Supported: C (<code>.c</code>), C++ (<code>.cpp</code>), Python (<code>.py</code>),
               Java (<code>.java</code>), JavaScript (<code>.js</code>), TypeScript (<code>.ts</code>),
-              SQL (<code>.sql</code>), Go (<code>.go</code>), Rust (<code>.rs</code>), R (<code>.r</code>),
+              C# (<code>.cs</code>), PHP (<code>.php</code>), Ruby (<code>.rb</code>),
+              Kotlin (<code>.kt</code>), Bash (<code>.sh</code>), SQL (<code>.sql</code>),
+              Go (<code>.go</code>), Rust (<code>.rs</code>), R (<code>.r</code>),
               HTML (<code>.html</code>).
             </div>
           </div>
@@ -1407,7 +1409,7 @@
     </div>
 
     <div id="st">
-      <span class="rm" title="Independent AI Code Editor">
+      <span class="rm" title="OmiCode AI Editor">
         <svg viewBox="0 0 16 16">
           <path d="M5 4L1.5 8 5 12M11 4l3.5 4L11 12" />
         </svg>
@@ -1462,6 +1464,11 @@
         r: { lang: "r", label: "R", icon: "R", color: "#198ce7" },
         go: { lang: "go", label: "Go", icon: "GO", color: "#00ADD8" },
         rs: { lang: "rust", label: "Rust", icon: "RS", color: "#dea584" },
+        cs: { lang: "csharp", label: "C#", icon: "C#", color: "#178600" },
+        php: { lang: "php", label: "PHP", icon: "PH", color: "#4F5D95" },
+        rb: { lang: "ruby", label: "Ruby", icon: "RB", color: "#701516" },
+        kt: { lang: "kotlin", label: "Kotlin", icon: "KT", color: "#A97BFF" },
+        sh: { lang: "shell", label: "Bash", icon: "SH", color: "#89e051" },
         json: { lang: "json", label: "JSON", icon: "{}", color: "#cbcb41" },
         md: { lang: "markdown", label: "Markdown", icon: "M", color: "#519aba" },
         txt: { lang: "plaintext", label: "Plain Text", icon: "T", color: "#cccccc" }
@@ -1495,6 +1502,11 @@
         r: "R",
         go: "Go",
         rust: "Rust",
+        csharp: "C#",
+        php: "PHP",
+        ruby: "Ruby",
+        kotlin: "Kotlin",
+        shell: "Bash",
         json: "JSON",
         markdown: "Markdown",
         plaintext: "Plain Text"

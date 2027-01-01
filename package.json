@@ -1,9 +1,9 @@
 {
-  "name": "codescribe",
+  "name": "omicode",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "CodeScribe – Independent VS Code-style AI Code Editor powered by Monaco Editor and Gemini streaming",
+  "description": "OmiCode – AI Code Editor powered by Monaco Editor, Gemini streaming, and OnlineCompiler.io",
   "scripts": {
     "start": "node server.mjs"
   },

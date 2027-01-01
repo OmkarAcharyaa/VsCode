@@ -36,6 +36,7 @@ const PORT = Number(process.env.PORT || 4173);
 const HOST = process.env.HOST || "0.0.0.0";
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+const ONLINECOMPILER_API_KEY = process.env.ONLINECOMPILER_API_KEY || "";
 
 const SYSTEM_PROMPT = [
   "You are an expert software engineer and programming assistant integrated directly into a code editor.",
@@ -273,6 +274,24 @@ async function handleGenerate(req, res) {
   }
 }
 
+const ONLINECOMPILER_MAP = {
+  c: "gcc-15",
+  cpp: "g++-15",
+  python: "python-3.14",
+  java: "openjdk-25",
+  javascript: "nodejs-24",
+  typescript: "typescript-deno",
+  sql: "sqlite-3",
+  go: "go-1.27",
+  rust: "rust-1.100",
+  r: "r-4.6",
+  csharp: "dotnet-csharp-10",
+  php: "php-8.6",
+  ruby: "ruby-4.0",
+  kotlin: "kotlin-2.4",
+  shell: "bash-5.2"
+};
+
 const WANDBOX_COMPILERS = {
   c: "gcc-13.2.0-c",
   cpp: "gcc-13.2.0",
@@ -285,6 +304,47 @@ const WANDBOX_COMPILERS = {
   rust: "rust-1.100.0",
   r: "r-4.4.1"
 };
+
+async function runWithOnlineCompiler(language, code, stdin) {
+  const compiler = ONLINECOMPILER_MAP[language];
+  if (!ONLINECOMPILER_API_KEY || !compiler) return null;
+
+  const upstream = await fetch("https://api.onlinecompiler.io/api/run-code-sync/", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: ONLINECOMPILER_API_KEY
+    },
+    body: JSON.stringify({
+      compiler,
+      code,
+      input: stdin || ""
+    }),
+    signal: AbortSignal.timeout(25_000)
+  });
+
+  if (!upstream.ok) {
+    const text = await upstream.text();
+    let msg = `OnlineCompiler error (${upstream.status})`;
+    try {
+      const j = JSON.parse(text);
+      if (j?.error) msg = j.error;
+    } catch {}
+    throw new Error(msg);
+  }
+
+  const result = await upstream.json();
+  return {
+    ok: result.status === "success" && Number(result.exit_code ?? 0) === 0,
+    status: String(result.exit_code ?? (result.status === "success" ? 0 : 1)),
+    compiler,
+    time: result.time || "",
+    stdout: result.output || "",
+    stderr: result.error || "",
+    compilerOutput: "",
+    compilerError: ""
+  };
+}
 
 function runLocalProcess(cmd, args, stdin, timeoutMs = 10_000) {
   return new Promise((resolve) => {
@@ -376,12 +436,26 @@ async function handleRun(req, res) {
     return;
   }
 
+  const ocSupported = Boolean(ONLINECOMPILER_API_KEY && ONLINECOMPILER_MAP[language]);
   const compiler = WANDBOX_COMPILERS[language];
-  if (!compiler) {
+  if (!ocSupported && !compiler) {
     sendJson(res, 400, {
-      error: `Execution not supported for '${language}'. Supported: ${Object.keys(WANDBOX_COMPILERS).join(", ")}`
+      error: `Execution not supported for '${language}'. Supported: ${Object.keys(ONLINECOMPILER_MAP).join(", ")}`
     });
     return;
+  }
+
+  if (ocSupported) {
+    try {
+      const ocResult = await runWithOnlineCompiler(language, code, stdin);
+      if (ocResult) {
+        sendJson(res, 200, ocResult);
+        return;
+      }
+    } catch (err) {
+      sendJson(res, 502, { error: err?.message || "OnlineCompiler request failed" });
+      return;
+    }
   }
 
   const localResult = await tryLocalRun(language, code, stdin);
@@ -481,5 +555,5 @@ const server = http.createServer((req, res) => {
 
 server.listen(PORT, HOST, () => {
   const displayHost = HOST === "0.0.0.0" ? "localhost" : HOST;
-  console.log(`CodeScribe server running at http://${displayHost}:${PORT}`);
+  console.log(`OmiCode server running at http://${displayHost}:${PORT}`);
 });

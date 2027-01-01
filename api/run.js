@@ -1,3 +1,21 @@
+const ONLINECOMPILER_MAP = {
+  c: "gcc-15",
+  cpp: "g++-15",
+  python: "python-3.14",
+  java: "openjdk-25",
+  javascript: "nodejs-24",
+  typescript: "typescript-deno",
+  sql: "sqlite-3",
+  go: "go-1.27",
+  rust: "rust-1.100",
+  r: "r-4.6",
+  csharp: "dotnet-csharp-10",
+  php: "php-8.6",
+  ruby: "ruby-4.0",
+  kotlin: "kotlin-2.4",
+  shell: "bash-5.2"
+};
+
 const WANDBOX_COMPILERS = {
   c: "gcc-13.2.0-c",
   cpp: "gcc-13.2.0",
@@ -36,10 +54,54 @@ export default async function handler(req, res) {
     return;
   }
 
+  const ocKey = process.env.ONLINECOMPILER_API_KEY || "";
+  const ocCompiler = ONLINECOMPILER_MAP[language];
+
+  if (ocKey && ocCompiler) {
+    try {
+      const upstream = await fetch("https://api.onlinecompiler.io/api/run-code-sync/", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: ocKey
+        },
+        body: JSON.stringify({ compiler: ocCompiler, code, input: stdin }),
+        signal: AbortSignal.timeout(25_000)
+      });
+
+      if (!upstream.ok) {
+        const errText = await upstream.text();
+        let msg = `OnlineCompiler error (${upstream.status})`;
+        try {
+          const parsed = JSON.parse(errText);
+          if (parsed?.error) msg = parsed.error;
+        } catch {}
+        res.status(502).json({ error: msg });
+        return;
+      }
+
+      const result = await upstream.json();
+      res.status(200).json({
+        ok: result.status === "success" && Number(result.exit_code ?? 0) === 0,
+        status: String(result.exit_code ?? (result.status === "success" ? 0 : 1)),
+        compiler: ocCompiler,
+        time: result.time || "",
+        stdout: result.output || "",
+        stderr: result.error || "",
+        compilerOutput: "",
+        compilerError: ""
+      });
+      return;
+    } catch (err) {
+      res.status(502).json({ error: err?.message || "OnlineCompiler request failed" });
+      return;
+    }
+  }
+
   const compiler = WANDBOX_COMPILERS[language];
   if (!compiler) {
     res.status(400).json({
-      error: `Execution not supported for '${language}'. Supported: ${Object.keys(WANDBOX_COMPILERS).join(", ")}`
+      error: `Execution not supported for '${language}'. Supported: ${Object.keys(ONLINECOMPILER_MAP).join(", ")}`
     });
     return;
   }

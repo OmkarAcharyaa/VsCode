@@ -1,45 +1,30 @@
-# CodeScribe – Independent AI Code Editor
+# OmiCode – AI Code Editor
 
-CodeScribe is an independent, VS Code-style dark code editor in the browser built with Monaco Editor and powered by a server-side Gemini streaming backend. It is an independent project and is **not** an official Microsoft product.
+OmiCode is a fast, VS Code-style dark code editor in the browser built with Monaco Editor, powered by a server-side Gemini AI streaming backend and OnlineCompiler.io multi-language execution.
 
 ## Features
 
-- **VS Code-Style Interface**: Top menu bar, activity bar, Explorer sidebar (`today.c`, `Dockerfile`, `.dockerignore`, `OUTLINE`, `TIMELINE`), Monaco Editor with minimap and indentation guides, decorative PowerShell terminal panel, and live status bar (`Ln/Col`, language, AI status).
-- **Inline AI Code Streaming (`Shift + Enter`)**: Type any programming question (English, Hindi, Hinglish, comments, or selected text) inside the editor and press `Shift + Enter` to stream the complete solution directly below your question via Server-Sent Events (SSE).
-- **Multi-Language Detection**: Automatically detects and highlights C, C++, Python, Java, JavaScript, TypeScript, SQL, HTML, CSS, and R.
-- **Secure Backend**: Keeps `GEMINI_API_KEY` strictly on the server in `.env`, with request validation, per-IP rate limiting, and `Escape` cancellation support.
-- **Local Persistence**: Automatically saves editor content in `localStorage`.
-
-## Keyboard Shortcuts
-
-- `Shift + Enter`: Generate AI solution below cursor/selection
-- `Escape`: Cancel active AI generation
-- `Ctrl/Cmd + S`: Save editor content locally
-- `Ctrl/Cmd + B`: Toggle Explorer sidebar
-- `Ctrl/Cmd + \``: Toggle bottom Terminal panel
-- `Ctrl + Z` / `Ctrl + Y`: Undo / Redo
-- `Ctrl + F` / `Ctrl + H`: Find / Find and Replace
+- **VS Code-Style Interface**: Top menu bar dropdowns, Command Palette (`Ctrl+Shift+P`), Activity Bar (`Explorer`, `Search`, `Run & Debug`, `AI Assistant`), multi-file Explorer (create, rename, delete, context menu), Monaco Editor with minimap, interactive Terminal, and live Problems diagnostics.
+- **Multi-Language Compiler & Runner (`▶ Run` / `F5`)**: Compile and run **C, C++, Python, Java, JavaScript, TypeScript, C#, PHP, Ruby, Kotlin, Bash, SQL, Go, Rust, and R** via OnlineCompiler.io (with `stdin` support and live compiler error squiggles), plus live **HTML** preview.
+- **Inline AI Code Streaming (`Shift + Enter`)**: Type any programming question or comment inside the editor and press `Shift + Enter` to stream the solution directly below it via Server-Sent Events (SSE).
 
 ## Setup & Running
 
-1. Copy `.env.example` to `.env` and set your Gemini API key:
+1. Copy `.env.example` to `.env` and add your API keys:
    ```env
    GEMINI_API_KEY=your_gemini_api_key_here
    GEMINI_MODEL=gemini-3.5-flash-lite
+   ONLINECOMPILER_API_KEY=your_onlinecompiler_api_key_here
    PORT=4173
    ```
 
-2. Start the server (Node.js 18+ required, no extra dependencies needed):
+2. Start the server (Node.js 18+ required):
    ```bash
    node server.mjs
    ```
 
-3. Open in your browser:
-   ```
-   http://127.0.0.1:4173
-   ```
+3. Open **http://localhost:4173** in your browser.
 
-## Deployment
+## Vercel Deployment
 
-- Set `GEMINI_API_KEY`, `GEMINI_MODEL`, and `PORT` (plus `HOST=0.0.0.0` if binding externally) in your hosting provider's environment variables.
-- Run `node server.mjs` as the start command.
+Add `GEMINI_API_KEY` and `ONLINECOMPILER_API_KEY` in **Project Settings → Environment Variables** and deploy.
